@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The frame round the window: two hairlines that crossfade as you lock in, bright corner ticks,
+// The frame round the window: two hairlines that crossfade as the sky clears, bright corner ticks,
 // readouts in the corners (local time, how clear the sky is, and the session) and what the name
 // means between the bottom two, the top nav with the wordmark, and the constellation navigator along the bottom (the slot).
 const { locked, lockedAt, toggle } = useLock();
@@ -22,7 +22,7 @@ const clock = computed(() => {
 const session = computed(() => {
   if (!locked.value || !lockedAt.value) return 'No session';
   const s = Math.max(0, Math.floor((now.value - lockedAt.value) / 1000));
-  return `Locked in · ${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+  return `In a session · ${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
 });
 </script>
 
@@ -46,7 +46,7 @@ const session = computed(() => {
       <button class="session" type="button" @click="toggle">
         <span class="dot" aria-hidden="true"></span>
         <span>{{ session }}</span>
-        <span class="act key">{{ locked ? 'End' : 'Lock in' }} <span class="caret" aria-hidden="true">›</span></span>
+        <span class="act key">{{ locked ? 'End' : 'Clear the sky' }} <span class="caret" aria-hidden="true">›</span></span>
       </button>
     </p>
 

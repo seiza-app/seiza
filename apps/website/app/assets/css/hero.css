@@ -100,7 +100,7 @@
   text-wrap: balance;
 }
 
-/* The big Lock in switch. */
+/* The big Clear the sky switch. */
 .switch {
   display: inline-flex;
   align-items: center;
@@ -173,7 +173,7 @@
   text-transform: uppercase;
 }
 
-/* Distractions crowding the edges: original mock UI, saturated and jittery. Locking in
+/* Distractions crowding the edges: original mock UI, saturated and jittery. Clearing the sky
    pushes them out past the edges, each in turn, with a little pull back first. */
 .noise {
   position: absolute;
@@ -205,7 +205,7 @@
   scale: 1.45;
 }
 
-/* Locking in: they stop jittering, then fade into nothing where they are, one after another,
+/* Clearing the sky: they stop jittering, then fade into nothing where they are, one after another,
    blurring and drifting up a little as they go. */
 .ready.locked .n {
   opacity: 0;
