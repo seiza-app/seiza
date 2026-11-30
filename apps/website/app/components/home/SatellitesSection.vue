@@ -23,6 +23,8 @@ const thought = ref('');
 const ended = ref(false);
 const landed = ref(false);
 const els = new Map<number, HTMLElement>();
+// Counts read like the app's: "03".
+const counted = (n: number) => String(n).padStart(2, '0');
 let nextId = 0;
 let reduce = false;
 
@@ -145,11 +147,11 @@ onBeforeUnmount(() => {
           </li>
           <li class="hud glass reveal" style="--d: 280ms">
             <h3>Back when you're done</h3>
-            <p>Nothing pops up. When the session ends, they wait for you: "3 satellites came back."</p>
+            <p>Nothing pops up. When the session ends, they wait for you on the Sky, under "Came back".</p>
           </li>
           <li class="hud glass reveal" style="--d: 340ms">
             <h3>A quick checklist</h3>
-            <p>Tick each one Done, Snooze it into orbit again, make it a Task, or Delete it.</p>
+            <p>Tick each one Done, send it back for Later, make it a Task, or delete it.</p>
           </li>
         </ul>
         <p class="source reveal" style="--d: 400ms">
@@ -175,24 +177,23 @@ onBeforeUnmount(() => {
             :style="{ '--c': COLORS[i % COLORS.length] }"
           ></i>
         </div>
-        <p class="orbit-count mono" aria-live="polite">{{ satellites.length }} in orbit</p>
+        <p class="orbit-count mono" aria-live="polite">
+          In orbit · <b>{{ counted(satellites.length) }}</b>
+        </p>
 
         <form class="launch" @submit.prevent="launch">
-          <label class="visually-hidden" for="thought">A distracting thought</label>
-          <input
-            id="thought"
-            v-model="thought"
-            maxlength="80"
-            autocomplete="off"
-            placeholder="Distracting thought? Launch it — it'll come back after your session."
-          />
-          <button class="btn primary" type="submit">Launch</button>
+          <!-- A field is something you aim at too: its corners close in while you type. -->
+          <label class="field">
+            <span class="visually-hidden">A thought for later</span>
+            <input v-model="thought" maxlength="80" autocomplete="off" placeholder="Park it until this session ends" />
+          </label>
+          <button class="key" type="submit" :disabled="!thought.trim()">Launch</button>
         </form>
-        <p class="launch-hint mono"><kbd>Alt</kbd>+<kbd>P</kbd> opens this box from any app.</p>
+        <p class="launch-hint mono"><kbd>Alt</kbd>+<kbd>P</kbd> launches one from any app.</p>
 
         <div v-if="ended" class="came-back">
-          <p class="came-title">
-            {{ satellites.length === 1 ? '1 satellite came back' : `${satellites.length} satellites came back` }}
+          <p class="came-title mono">
+            <i aria-hidden="true"></i>Came back · <b>{{ counted(satellites.filter((s) => !s.gone).length) }}</b>
           </p>
           <ul>
             <li
@@ -204,17 +205,34 @@ onBeforeUnmount(() => {
               <span>{{ sat.text }}</span>
               <span class="what mono">{{ sat.what }}</span>
               <span class="acts">
-                <button type="button" @click="sat.done = !sat.done">Done</button>
-                <button type="button" @click="sat.what = 'Back in orbit'">Snooze</button>
-                <button type="button" @click="sat.what = 'On your tasks'">Task</button>
-                <button type="button" @click="sat.gone = true">Delete</button>
+                <button class="key" type="button" title="Tick it off" @click="sat.done = !sat.done">Done</button>
+                <button
+                  class="key"
+                  type="button"
+                  title="It comes back after your next session"
+                  @click="sat.what = 'Back next session'"
+                >
+                  Later
+                </button>
+                <button class="key" type="button" title="Keep it on your task list" @click="sat.what = 'On your tasks'">
+                  Task
+                </button>
+                <button
+                  class="key"
+                  type="button"
+                  title="Delete it for good"
+                  :aria-label="`Delete ${sat.text}`"
+                  @click="sat.gone = true"
+                >
+                  ×
+                </button>
               </span>
             </li>
           </ul>
         </div>
 
-        <button class="btn ghost session-end" type="button" @click="ended ? startSession() : endSession()">
-          {{ ended ? 'Start a new session ›' : 'End the session ›' }}
+        <button class="key session-end" type="button" @click="ended ? startSession() : endSession()">
+          {{ ended ? 'Start a new session' : 'End the session' }} <span class="caret" aria-hidden="true">›</span>
         </button>
       </div>
     </div>

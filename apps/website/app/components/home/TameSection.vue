@@ -125,12 +125,14 @@ onBeforeUnmount(() => clearInterval(countdown));
               <p>When I want to scroll, I'll write one paragraph first.</p>
             </figure>
             <div class="links">
-              <span>My draft ↗<small>docs.example.com</small></span>
-              <span>Reading list ↗<small>example.com</small></span>
+              <span class="key">My draft ↗<small>docs.example.com</small></span>
+              <span class="key">Reading list ↗<small>example.com</small></span>
             </div>
             <div class="do">
-              <span class="yes">Not now</span>
-              <span class="go" :style="{ '--done': String(1 - left / WAIT) }"><i></i>Go to videos.example</span>
+              <span class="key easy">Not now</span>
+              <span class="key go" :class="{ waiting: left > 0 }" :style="{ '--done': String(1 - left / WAIT) }"
+                ><i></i><b>Go to videos.example</b></span
+              >
             </div>
             <p class="hint">Going on gives you 5 minutes on videos.example.</p>
           </div>
@@ -139,7 +141,7 @@ onBeforeUnmount(() => clearInterval(countdown));
             <div class="brand"><span>✦</span> Seiza</div>
             <h4>videos.example is off for now</h4>
             <p>It's restricted during Deep Work and will be back when the session ends.</p>
-            <div class="do"><span class="yes">Back to focus</span></div>
+            <div class="do"><span class="key primary">Back to focus</span></div>
           </div>
         </div>
       </div>
@@ -163,6 +165,14 @@ onBeforeUnmount(() => clearInterval(countdown));
         </p>
       </div>
       <div class="hud glass reveal" style="--d: 160ms">
+        <span class="mono">Time limits</span>
+        <h3>A few minutes, then it locks</h3>
+        <p>
+          Give an Allowed or Tamed site a few minutes a visit, in your sessions or between them. When they're up, the
+          tab locks. Add a break, and the whole site stays locked for a while after.
+        </p>
+      </div>
+      <div class="hud glass reveal" style="--d: 240ms">
         <span class="mono">Hide parts of this page</span>
         <h3>Click away the rest</h3>
         <p>

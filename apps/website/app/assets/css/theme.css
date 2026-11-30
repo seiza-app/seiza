@@ -1,6 +1,7 @@
 /*
- * The site's look, taken from the apps' theme.css: the night-sky colors, the Observatory HUD's
- * hairline frames with corner ticks, small mono readouts, and the motion curves.
+ * The site's look, taken from the apps' theme.css: the night-sky colors, the reticle look (lit
+ * corner ticks on what you can click, quiet hairline panels for what you read), small mono
+ * readouts, and the motion curves.
  */
 :root {
   --sky: #0b1020;
@@ -13,6 +14,10 @@
   --line-strong: rgb(220 228 255 / 0.22);
   --tick: color-mix(in srgb, var(--glint) 55%, transparent);
   --tick-bright: color-mix(in srgb, var(--glint) 85%, transparent);
+  /* The clickable blue: lit corners mean "you can aim at this". */
+  --act: #b9ccff;
+  --act-line: rgb(185 204 255 / 0.3);
+  --act-fill: rgb(185 204 255 / 0.09);
   /* Star colors of the starter profiles, and the dusk glow at the bottom of the sky. */
   --deep: #cfe0ff;
   --lavender: #b9a7f5;
@@ -22,6 +27,8 @@
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
   --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
   --gothic: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif;
+  /* Headings in reading panels, like an observer's logbook. */
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --drift: cubic-bezier(0.45, 0, 0.2, 1);
   --spring: linear(
@@ -98,7 +105,8 @@ button {
   color: var(--glow);
 }
 
-/* A small uppercase monospace readout, with the figures in it brighter. */
+/* A small uppercase monospace readout, with the figures in it brighter. Only ever for reading,
+   never on a button. */
 .mono {
   font: 11px/1.5 var(--mono);
   letter-spacing: 0.12em;
@@ -111,15 +119,28 @@ button {
   font-weight: 500;
 }
 
+/* The corner ticks' color and length, registered so they can glide when they close in. */
+@property --t {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(220 228 255 / 0.55);
+}
+
+@property --tl {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 6px;
+}
+
 /*
- * A frame over the night sky, like an instrument's readout: a hairline border with bright corner
- * ticks, drawn on a layer behind the content, over a dark tint (never a blur).
+ * Something to read, over the night sky: a quiet hairline panel with no corner ticks, drawn on a
+ * layer behind the content, over a dark tint (never a blur). Lit corners are kept for what you
+ * can click (.btn, .key).
  */
 .hud {
-  --t: var(--tick);
   position: relative;
   z-index: 0;
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .hud::before {
@@ -129,90 +150,144 @@ button {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  border: 1px solid var(--line);
+  border: 1px solid rgb(220 228 255 / 0.09);
+  background: rgb(8 11 22 / 0.72);
+}
+
+/* A heading in a reading panel, like a line in an observer's logbook. */
+.log-title {
+  color: var(--starlight);
+  font: italic 400 19px/1.3 var(--serif);
+  letter-spacing: 0.01em;
+}
+
+/*
+ * Anything you can click: plain words in the clickable blue, in a hairline with small lit
+ * corners, which brighten and close in on hover like a sight locking on. The ticks are drawn
+ * with the background, so they sit on the border.
+ */
+.btn,
+.key {
+  --t: rgb(185 204 255 / 0.7);
+  --tl: 6px;
+  border: 1px solid rgb(185 204 255 / 0.16);
   background:
-    linear-gradient(var(--t), var(--t)) top left / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) top left / 1px 9px no-repeat,
-    linear-gradient(var(--t), var(--t)) top right / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) top right / 1px 9px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom left / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom left / 1px 9px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom right / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom right / 1px 9px no-repeat,
-    rgb(8 11 22 / 0.72);
+    linear-gradient(var(--t), var(--t)) top left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / 1px var(--tl) no-repeat,
+    var(--key-bg, rgb(8 11 22 / 0.6));
+  background-origin: border-box;
+  color: var(--act);
+  font-family: var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
   transition:
-    border-color 400ms,
-    background-color 400ms;
+    --t 350ms,
+    --tl 350ms var(--ease),
+    color 300ms,
+    border-color 350ms,
+    box-shadow 400ms var(--ease),
+    transform 180ms var(--ease);
 }
 
-/* The darker frame long reading sits in, with a glassy sheen and a lit top edge. */
-.hud.panel::before {
-  background-color: rgb(8 11 22 / 0.84);
-  box-shadow:
-    inset 0 1px 0 rgb(220 228 255 / 0.12),
-    inset 0 0 32px rgb(220 228 255 / 0.03),
-    0 12px 32px rgb(0 0 0 / 0.3);
+.btn:not(:disabled):hover,
+.key:not(:disabled):hover {
+  --t: #eef3ff;
+  --tl: 12px;
+  --key-bg: rgb(20 28 52 / 0.85);
+  border-color: rgb(185 204 255 / 0.3);
+  color: #dbe5ff;
 }
 
-.hud.panel::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgb(220 228 255 / 0.06), transparent 160px),
-    linear-gradient(115deg, transparent 30%, rgb(220 228 255 / 0.025) 42%, transparent 54%);
+.btn:not(:disabled):active,
+.key:not(:disabled):active {
+  transform: translateY(1px) scale(0.98);
 }
 
-/* Buttons that say what they do. The main one glows gold; the others are hairline frames. */
+.btn:disabled,
+.key:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* A big button that says what it does. The main one glows gold, like the app's Start. */
 .btn {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   min-height: 44px;
   padding: 0 20px;
-  border-radius: 4px;
-  font: 600 12px var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    transform 180ms var(--ease),
-    box-shadow 400ms var(--ease),
-    background-color 400ms,
-    border-color 400ms;
-}
-
-.btn:active {
-  transform: translateY(1px) scale(0.98);
+  border-radius: 3px;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .btn.primary {
-  background: var(--glow);
-  color: #1a1408;
-  box-shadow:
-    0 0 0 1px rgb(245 200 107 / 0.4),
-    0 0 24px rgb(245 200 107 / 0.25);
+  --t: rgb(245 200 107 / 0.95);
+  --key-bg: rgb(245 200 107 / 0.14);
+  border-color: rgb(245 200 107 / 0.4);
+  color: #ffe6ad;
+  box-shadow: 0 0 24px rgb(245 200 107 / 0.18);
 }
 
 .btn.primary:hover {
-  box-shadow:
-    0 0 0 1px rgb(245 200 107 / 0.6),
-    0 0 40px rgb(245 200 107 / 0.45);
+  --t: #ffe6ad;
+  --key-bg: rgb(245 200 107 / 0.22);
+  border-color: rgb(245 200 107 / 0.6);
+  color: #fff3d6;
+  box-shadow: 0 0 40px rgb(245 200 107 / 0.32);
 }
 
-.btn.ghost {
-  border: 1px solid var(--line-strong);
-  color: var(--starlight);
-  background: rgb(8 11 22 / 0.5);
+/* A small worded key, as in the app, like Done, Later or Launch. `.primary` is the one to press. */
+.key {
+  --tl: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 1.3;
 }
 
-.btn.ghost:hover {
-  border-color: rgb(220 228 255 / 0.4);
-  background: rgb(20 26 48 / 0.7);
+.key:not(:disabled):hover {
+  --tl: 10px;
+}
+
+.key.primary {
+  --key-bg: rgb(185 204 255 / 0.1);
+}
+
+/* The easy way out on the redirect page, like Not now: it glows like a star, as on the real page. */
+.key.easy {
+  --t: color-mix(in srgb, var(--glow) 80%, transparent);
+  border-color: color-mix(in srgb, var(--glow) 35%, transparent);
+  color: var(--glow);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 50%, transparent);
+}
+
+.key.easy:not(:disabled):hover {
+  --t: var(--glow);
+  border-color: color-mix(in srgb, var(--glow) 60%, transparent);
+  color: var(--glow);
+}
+
+/* A caret on whatever leads somewhere, leaning forward on hover. */
+.caret {
+  display: inline-block;
+  color: var(--act);
+  font-weight: 300;
+  transition: translate 350ms var(--ease);
+}
+
+:hover > .caret {
+  translate: 2px 0;
 }
 
 .visually-hidden {
@@ -232,5 +307,9 @@ button {
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+
+  :hover > .caret {
+    translate: none;
   }
 }

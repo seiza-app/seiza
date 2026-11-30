@@ -109,17 +109,51 @@
 
 .launch {
   display: flex;
+  align-items: stretch;
   gap: 8px;
+}
+
+/* The field: a hairline with lit corners, which close in while you type, as on a key. */
+.launch .field {
+  --t: rgb(220 228 255 / 0.5);
+  --tl: 6px;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--t), var(--t)) top left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / 1px var(--tl) no-repeat,
+    rgb(4 6 14 / 0.7);
+  background-origin: border-box;
+  transition:
+    --t 350ms,
+    --tl 350ms var(--ease),
+    border-color 350ms;
+}
+
+.launch .field:hover,
+.launch .field:focus-within {
+  --t: #eef3ff;
+  --tl: 12px;
+  border-color: rgb(220 228 255 / 0.3);
 }
 
 .launch input {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
+  min-height: 42px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  background: rgb(4 6 14 / 0.7);
+  border: 0;
+  outline: 0;
+  background: none;
   color: var(--starlight);
   font: inherit;
   font-size: 14.5px;
@@ -129,10 +163,15 @@
   color: var(--faint);
 }
 
-.launch input:focus-visible {
-  outline: none;
-  border-color: rgb(245 200 107 / 0.6);
-  box-shadow: 0 0 0 3px rgb(245 200 107 / 0.12);
+.launch .key {
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch .field {
+    transition: none;
+  }
 }
 
 .launch-hint {
@@ -152,9 +191,20 @@ kbd {
   display: none;
 }
 
+/* "Came back · 03", a readout with a glowing dot, as in the app. */
 .came-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   margin: 0 0 8px;
-  font-size: 17px;
+}
+
+.came-title i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--glow);
+  box-shadow: 0 0 6px var(--glow);
 }
 
 .came-back ul {
@@ -212,26 +262,15 @@ kbd {
   gap: 6px;
 }
 
-.came-back .acts button {
-  padding: 4px 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  font: 600 10px var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--dim);
-  transition:
-    color 200ms,
-    border-color 200ms;
-}
-
-.came-back .acts button:hover {
-  color: var(--starlight);
-  border-color: rgb(220 228 255 / 0.4);
+.came-back .acts .key {
+  padding: 4px 10px;
+  font-size: 12.5px;
 }
 
 .session-end {
   align-self: flex-start;
+  padding: 7px 14px;
+  font-size: 14px;
 }
 
 .ended .orbit-stage,

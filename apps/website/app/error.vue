@@ -26,7 +26,9 @@ useSeoMeta({
           }}
         </p>
         <p class="reveal" style="--d: 240ms">
-          <a class="textlink" href="/" @click.prevent="clearError({ redirect: '/' })">Back to Seiza ›</a>
+          <a class="textlink" href="/" @click.prevent="clearError({ redirect: '/' })"
+            >Back to Seiza <span class="caret" aria-hidden="true">›</span></a
+          >
         </p>
       </section>
     </div>

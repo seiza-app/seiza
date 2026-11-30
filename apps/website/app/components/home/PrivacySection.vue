@@ -24,7 +24,9 @@
     </ul>
     <SyncNote class="reveal" style="--d: 400ms" />
     <p class="reveal" style="--d: 460ms">
-      <NuxtLink class="textlink" to="/privacy">Read the privacy policy ›</NuxtLink>
+      <NuxtLink class="textlink" to="/privacy"
+        >Read the privacy policy <span class="caret" aria-hidden="true">›</span></NuxtLink
+      >
     </p>
   </section>
 </template>

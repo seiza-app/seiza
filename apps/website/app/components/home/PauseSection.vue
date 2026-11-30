@@ -3,7 +3,13 @@
 const WAIT = 300;
 const section = ref<HTMLElement>();
 const left = ref(WAIT);
-const notNow = ref(false);
+// What the real page would do, said under the buttons once one is pressed.
+const NOTES = {
+  none: '',
+  back: 'Back to what you were doing. On the real page, this goes back a page, or closes the tab.',
+  go: 'On the real page, this opens Reddit for your 5 minutes.',
+};
+const note = ref<keyof typeof NOTES>('none');
 const clock = computed(() => `${Math.floor(left.value / 60)}:${String(left.value % 60).padStart(2, '0')}`);
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -56,33 +62,29 @@ onBeforeUnmount(() => {
 
       <div class="pause-card hud glass reveal" style="--d: 200ms">
         <div class="top">
-          <span class="brand"><span>✦</span> Seiza</span>
-          <span class="dest mono">x.com/home</span>
+          <span class="brand"><span>✦</span> Seiza · <b>Writing</b></span>
+          <span class="tries mono"><i aria-hidden="true"></i>First try at Reddit today</span>
         </div>
-        <h3>Focus for five minutes first</h3>
-        <p class="sub">The countdown keeps going if you switch tabs.</p>
-        <div class="clock">
-          <span class="time">{{ clock }}</span>
-          <span class="mono">Writing · session</span>
-        </div>
-        <div class="progress"><b :style="{ transform: `scaleX(${left / WAIT})` }"></b></div>
-        <p class="plan">
-          <span class="mono">Your if-then plan</span>
-          When I want to scroll, I'll write one paragraph first.
-        </p>
+        <h3>Focus for 5 minutes first</h3>
+        <p class="sub">If you still want Reddit after that, go right ahead.</p>
+        <p class="dest">reddit.com/r/all</p>
+        <p class="time" role="timer">{{ clock }}</p>
+        <figure class="plan">
+          <figcaption class="mono">Your plan</figcaption>
+          <p>When I want to scroll, I'll write one paragraph first.</p>
+        </figure>
         <ul class="links">
-          <li>My draft <span class="mono">docs.example.com</span></li>
-          <li>Reading list <span class="mono">example.com</span></li>
+          <li class="key">My draft ↗ <span>docs.example.com</span></li>
+          <li class="key">Reading list ↗ <span>example.com</span></li>
         </ul>
         <div class="actions">
-          <button class="btn ghost" type="button" @click="notNow = true">Not now</button>
-          <button class="btn ghost" type="button" :disabled="left > 0">
-            {{ left ? `Open x.com in ${clock}` : 'Take a few minutes on x.com' }}
+          <button class="key easy" type="button" @click="note = 'back'">Not now</button>
+          <button class="key go" type="button" :disabled="left > 0" @click="note = 'go'">
+            <i :style="{ transform: `scaleX(${1 - left / WAIT})` }" aria-hidden="true"></i><b>Go to Reddit</b>
           </button>
         </div>
-        <p class="pause-note" aria-live="polite">
-          {{ notNow ? 'Back to what you were doing. On the real page, this closes the tab.' : '' }}
-        </p>
+        <p class="hint">Going on gives you 5 minutes on Reddit.</p>
+        <p class="pause-note" aria-live="polite">{{ NOTES[note] }}</p>
       </div>
     </div>
   </section>

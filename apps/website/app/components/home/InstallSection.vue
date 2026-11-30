@@ -26,7 +26,8 @@
       </div>
     </div>
     <p class="both reveal" style="--d: 380ms">
-      The app and the extension each work on their own. Install both and they link up by themselves.
+      The app and the extension each work on their own. Install both and they link up by themselves, and your profiles
+      and sites can be set from either one.
     </p>
     <SiteFooter class="reveal" style="--d: 440ms" />
   </section>

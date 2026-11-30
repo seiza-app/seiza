@@ -47,20 +47,20 @@
 }
 
 /* What the strength labels mean. */
-.key {
+.strength-key {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 28px;
   margin: 8px 0 0;
 }
 
-.key div {
+.strength-key div {
   display: flex;
   align-items: baseline;
   gap: 10px;
 }
 
-.key dd {
+.strength-key dd {
   margin: 0;
   color: #ccd2e4;
   font-size: 14px;
@@ -129,11 +129,11 @@
   padding: 18px 20px;
 }
 
+/* Each finding's heading, like a line in an observer's logbook. */
 .finding h3 {
   margin: 2px 0 0;
-  font-weight: 500;
-  font-size: 18px;
-  line-height: 1.25;
+  font: italic 400 20px/1.25 var(--serif);
+  letter-spacing: 0.01em;
 }
 
 .finding p {

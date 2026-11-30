@@ -7,7 +7,7 @@
   pointer-events: none;
 }
 
-/* Two hairlines, sodium-orange and lavender, crossfading as you lock in. */
+/* Two hairlines, sodium-orange and lavender, crossfading as the sky clears. */
 .frame .line {
   position: absolute;
   inset: 0;
@@ -99,8 +99,8 @@
   color: var(--glint);
 }
 
-/* The session readout: whether you're locked in and for how long, with the action spelled out
-   ("Lock in ›" or "End ›"). */
+/* The session readout: whether you're locked in and for how long, then the action spelled out
+   on a small key ("Lock in ›" or "End ›"), whose corners close in when the readout is hovered. */
 .session {
   display: inline-flex;
   align-items: center;
@@ -128,18 +128,23 @@
 }
 
 .session .act {
-  padding: 2px 7px;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  color: var(--dim);
-  transition:
-    color 200ms,
-    border-color 200ms;
+  padding: 2px 8px;
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
 }
 
 .session:hover .act {
-  color: var(--starlight);
-  border-color: rgb(220 228 255 / 0.4);
+  --t: #eef3ff;
+  --tl: 10px;
+  --key-bg: rgb(20 28 52 / 0.85);
+  border-color: rgb(185 204 255 / 0.3);
+  color: #dbe5ff;
+}
+
+.session:hover .caret {
+  translate: 2px 0;
 }
 
 /* ── Top nav: links with dot separators and the mark in the middle ─────────── */

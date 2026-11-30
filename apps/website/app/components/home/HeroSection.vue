@@ -61,9 +61,7 @@ const { locked, toggle } = useLock();
         ><span class="hazy">light pollution.</span><span class="clear" aria-hidden="true">light pollution.</span></span
       >
     </h1>
-    <p class="tagline reveal" style="--d: 140ms">
-      When you lock in, the noise fades and you can finally see the stars.
-    </p>
+    <p class="tagline reveal" style="--d: 140ms">Focus, and the noise fades. You can finally see the stars.</p>
     <div class="reveal" style="--d: 280ms">
       <button class="switch" role="switch" :aria-checked="locked" @click="toggle">
         <span class="track" aria-hidden="true"></span>

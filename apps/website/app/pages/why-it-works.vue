@@ -45,7 +45,7 @@ const FINDINGS: Finding[] = [
       'Letting people cap their own future screen time cut their social media use a lot, and short-term help to cut back kept working after it ended.',
     strength: 'strong',
     why: 'a large field experiment',
-    inSeiza: 'Profiles, Hard mode and its passes, and Restricted sites.',
+    inSeiza: 'Profiles, Hard mode and its passes, Restricted sites, and time limits on visits.',
     source: {
       cite: 'Allcott, Gentzkow & Song, 2022, American Economic Review',
       href: 'https://www.nber.org/papers/w28936',
@@ -160,7 +160,7 @@ const FINDINGS: Finding[] = [
         Seiza should help because of research that has held up, not because it sounds like it should. Here's what each
         feature rests on, how strong the evidence is, and what's been left out because it didn't hold up.
       </p>
-      <dl class="key reveal" style="--d: 240ms">
+      <dl class="strength-key reveal" style="--d: 240ms">
         <div>
           <dt><span class="strength strong">Strong</span></dt>
           <dd>A large meta-analysis, review or field experiment.</dd>
