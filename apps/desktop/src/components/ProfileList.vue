@@ -74,11 +74,22 @@ const running = computed(() => props.session?.profileId);
 // During a Hard session, hidden parts can't be shown again.
 const hard = computed(() => !!props.session && endLock(props.session, Date.now()) === 'hard');
 
-// Opens a profile on its Profile panel with its name ready to type over.
-async function openProfile(profileId: string) {
-  open.value = { profileId, panel: 'profile' };
+// An open profile's name is a field in its frame: Rename selects it to type over, Enter or
+// clicking away saves, and Esc puts it back.
+async function selectName(profileId: string) {
   await nextTick();
   document.querySelector<HTMLInputElement>(`#name-${CSS.escape(profileId)}`)?.select();
+}
+function cancelRename(profile: ProfileSummary, event: KeyboardEvent) {
+  const input = event.target as HTMLInputElement;
+  input.value = profile.name;
+  input.blur();
+}
+
+// Opens a new profile on its Profile panel with its name ready to type over.
+async function openProfile(profileId: string) {
+  open.value = { profileId, panel: 'profile' };
+  await selectName(profileId);
 }
 const create = () =>
   emit('run', async () =>
@@ -175,13 +186,28 @@ function summary(profile: ProfileSummary): string {
           :aria-controls="`profile-${profile.id}`"
           @click="toggle(profile.id)"
         >
-          <b>{{ profile.name }}</b>
+          <b :class="{ renaming: open?.profileId === profile.id }">{{ profile.name }}</b>
           <span class="stars mono">
             <b>{{ String(starCounts[profile.id] ?? 0).padStart(2, '0') }}</b>
             {{ starCounts[profile.id] === 1 ? 'star' : 'stars' }}
           </span>
           <span class="mono">{{ summary(profile) }}</span>
         </button>
+        <!-- An open profile's name is a field, in its place over the head (a field can't go inside
+             the button), with Rename beside it. -->
+        <span v-if="!managing && open?.profileId === profile.id" class="rename">
+          <input
+            :id="`name-${profile.id}`"
+            :key="profile.name"
+            :value="profile.name"
+            :maxlength="maxProfileNameLength"
+            aria-label="Profile name"
+            @change="rename(profile, $event)"
+            @keydown.enter="($event.target as HTMLInputElement).blur()"
+            @keydown.esc="cancelRename(profile, $event)"
+          />
+          <button class="key" type="button" @click="selectName(profile.id)">Rename</button>
+        </span>
         <Unfold>
           <div v-if="open?.profileId === profile.id" :id="`profile-${profile.id}`">
             <nav class="panels" :aria-label="`Settings for ${profile.name}`">
@@ -228,20 +254,6 @@ function summary(profile: ProfileSummary): string {
                 @update:plan="emit('set-plan', profile.id, $event)"
               />
               <div v-else class="profile">
-                <label class="line">
-                  Name
-                  <span class="card name">
-                    <input
-                      :id="`name-${profile.id}`"
-                      :key="profile.name"
-                      :value="profile.name"
-                      :maxlength="maxProfileNameLength"
-                      aria-label="Profile name"
-                      @change="rename(profile, $event)"
-                      @keydown.enter="($event.target as HTMLInputElement).blur()"
-                    />
-                  </span>
-                </label>
                 <div class="line">
                   <span aria-hidden="true">Star</span>
                   <StarColorPicker
@@ -387,6 +399,47 @@ function summary(profile: ProfileSummary): string {
   font-weight: 600;
 }
 
+/* The name stays in the head for its place, under the field that covers it. */
+.head > b.renaming {
+  visibility: hidden;
+}
+
+/* The open profile's name field, over the head's name, short of the star count. */
+.rename {
+  position: absolute;
+  top: 7px;
+  right: 96px;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rename input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 4px;
+  border: 0;
+  border-bottom: 1px dashed var(--line);
+  outline: 0;
+  background: none;
+  color: var(--starlight);
+  font:
+    600 13.5px system-ui,
+    sans-serif;
+  transition: border-color 300ms;
+}
+
+.rename input:hover,
+.rename input:focus {
+  border-bottom-color: var(--tick-bright);
+}
+
+.rename .key {
+  flex: none;
+  padding: 3px 7px;
+}
+
 .stars {
   grid-row: span 2;
   text-align: right;
@@ -476,29 +529,6 @@ function summary(profile: ProfileSummary): string {
 
 .profile .help {
   margin: 0;
-}
-
-.name {
-  display: flex;
-  flex: 1;
-  max-width: 260px;
-}
-
-.name:focus-within {
-  --t: var(--tick-bright);
-}
-
-.name input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 9px;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--starlight);
-  font:
-    12.5px system-ui,
-    sans-serif;
 }
 
 .actions {
