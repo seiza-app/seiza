@@ -166,7 +166,7 @@ const point = (recipeId: string, toggleId?: string) => {
       </div>
       <p v-if="needsReach(recipe)" class="reach">
         <span>Seiza can't reach {{ recipe.name }} yet, so it's left alone for now.</span>
-        <button type="button" class="text-button" @click="askToReach([recipe.name])">Let Seiza reach it</button>
+        <button type="button" class="key" @click="askToReach([recipe.name])">Let Seiza reach it</button>
       </p>
       <PageRules :profile="profile" :recipe="recipe" />
       <div v-if="showsToggles(recipe.id)" class="toggles">
@@ -210,18 +210,21 @@ const point = (recipeId: string, toggleId?: string) => {
       <p class="detail">{{ othersDetail[others] }}</p>
       <p v-if="othersNeedReach" class="reach">
         <span>Seiza can't reach other sites yet, so they're left alone for now.</span>
-        <button type="button" class="text-button" @click="askToReachEverySite()">Let Seiza reach every site</button>
+        <button type="button" class="key" @click="askToReachEverySite()">Let Seiza reach every site</button>
       </p>
     </li>
   </ul>
   <form class="add" @submit.prevent="add">
-    <input
-      v-model="draft"
-      maxlength="253"
-      aria-label="Add a site"
-      placeholder="Add a site, e.g. news.ycombinator.com"
-    />
-    <button type="submit" :disabled="!draft.trim() || !!problem">Add</button>
+    <!-- A field can't draw the frame's corner ticks itself, so a label around it does. -->
+    <label class="card box">
+      <input
+        v-model="draft"
+        maxlength="253"
+        aria-label="Add a site"
+        placeholder="Add a site, e.g. news.ycombinator.com"
+      />
+    </label>
+    <button type="submit" class="key" :disabled="!draft.trim() || !!problem">Add</button>
     <p v-if="problem" class="error">{{ problem }}</p>
   </form>
   <p class="help small">
@@ -232,7 +235,7 @@ const point = (recipeId: string, toggleId?: string) => {
 </template>
 
 <style scoped>
-/* What each level does, above the list. */
+/* What each level does, above the list, in a quiet panel to read. */
 .legend {
   display: grid;
   gap: 8px;
@@ -247,16 +250,14 @@ const point = (recipeId: string, toggleId?: string) => {
 }
 
 .legend dt {
-  padding-top: 2px;
-  color: var(--dim);
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--starlight);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .legend dd {
   margin: 0;
-  color: var(--faint);
+  color: var(--dim);
   font-size: 13px;
 }
 
@@ -264,11 +265,12 @@ const point = (recipeId: string, toggleId?: string) => {
   gap: 8px;
 }
 
+/* Each site in a quiet hairline panel: only what's in it is clickable. */
 .sites li {
   padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--sky-raised);
+  border: 1px solid rgb(220 228 255 / 0.09);
+  border-radius: 8px;
+  background: rgb(8 11 22 / 0.72);
 }
 
 .site {
@@ -276,6 +278,12 @@ const point = (recipeId: string, toggleId?: string) => {
   grid-template-columns: 1fr minmax(0, 340px);
   align-items: center;
   gap: 12px;
+}
+
+.site > .name {
+  color: var(--starlight);
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .toggles {
@@ -286,11 +294,13 @@ const point = (recipeId: string, toggleId?: string) => {
 
 .name .text-button {
   margin-left: 4px;
+  font-weight: 400;
 }
 
 /* Every other site closes the list, set a little apart from the sites above it. */
-.others {
+.sites .others {
   border-style: dashed;
+  border-color: var(--line);
 }
 
 .others .detail {
@@ -305,9 +315,9 @@ const point = (recipeId: string, toggleId?: string) => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 8px;
-  margin: 6px 0 0;
-  color: var(--glow);
+  gap: 6px 8px;
+  margin: 8px 0 0;
+  color: var(--warn);
   font-size: 12px;
 }
 

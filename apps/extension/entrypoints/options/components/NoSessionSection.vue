@@ -67,7 +67,7 @@ function setLimit(recipe: SiteRecipe, limit: VisitLimit | undefined) {
       <p v-if="settingsOf(recipe)?.allTheTime" class="help small">{{ allTheTimeNote(recipe.name, true) }}</p>
       <p v-if="needsReach(recipe) && (settingsOf(recipe)?.allTheTime || settingsOf(recipe)?.limit)" class="reach">
         <span>Seiza can't reach {{ recipe.name }} yet, so it's left alone for now.</span>
-        <button type="button" class="text-button" @click="askToReach([recipe.name])">Let Seiza reach it</button>
+        <button type="button" class="key" @click="askToReach([recipe.name])">Let Seiza reach it</button>
       </p>
       <template v-if="settingsOf(recipe)?.allTheTime">
         <div v-if="recipe.toggles.length" class="toggles">
@@ -102,11 +102,12 @@ function setLimit(recipe: SiteRecipe, limit: VisitLimit | undefined) {
   gap: 8px;
 }
 
+/* Each site in a quiet hairline panel: only what's in it is clickable. */
 .sites li {
-  padding: 6px 16px 10px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--sky-raised);
+  padding: 6px 16px 12px;
+  border: 1px solid rgb(220 228 255 / 0.09);
+  border-radius: 8px;
+  background: rgb(8 11 22 / 0.72);
 }
 
 .sites li > .help {
@@ -119,14 +120,15 @@ function setLimit(recipe: SiteRecipe, limit: VisitLimit | undefined) {
   border-left: 1px solid var(--line);
 }
 
+/* A site Seiza can't reach yet, with the way to let it. */
 .reach {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 8px;
-  margin: 6px 0 0;
-  color: var(--glow);
+  gap: 6px 8px;
+  margin: 8px 0 0;
+  color: var(--warn);
   font-size: 12px;
 }
 </style>

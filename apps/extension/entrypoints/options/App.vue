@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { maxProfileNameLength, starColorFor } from '@lock-in/core';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import SeizaWordmark from '@/components/SeizaWordmark.vue';
 import StarColorPicker from '@/components/StarColorPicker.vue';
 import NoSessionSection from './components/NoSessionSection.vue';
@@ -26,6 +26,7 @@ const isRunning = computed(() => !!profile.value && session.value?.profileId ===
 const canDelete = computed(() => !isRunning.value && (profileList.value?.length ?? 0) > 1);
 
 const nameInput = ref<HTMLInputElement>();
+const nameId = useId();
 const confirmingDelete = ref(false);
 const confirmingReset = ref(false);
 watch(selectedId, () => (confirmingDelete.value = false));
@@ -122,7 +123,7 @@ onMounted(() => {
         redirected or restricted. Pick a profile to edit it. Changes save as you go, and apply straight away if the
         profile is running.
       </p>
-      <button type="button" class="key lit take-tour" @click="takeTour">Take the tour</button>
+      <button type="button" class="key lit opens take-tour" @click="takeTour">Take the tour</button>
     </header>
 
     <section v-if="profileList && profile">
@@ -131,11 +132,14 @@ onMounted(() => {
           <button
             v-for="p in profileList"
             :key="p.id"
+            class="card chip"
             type="button"
             role="tab"
             :aria-selected="p.id === selectedId"
+            :style="{ '--c': starColorFor(p.id, p.starColor) }"
             @click="select(p.id)"
           >
+            <span class="star" aria-hidden="true" />
             {{ p.name }}
             <span v-if="session?.profileId === p.id" class="running" title="Running now" aria-label="(running now)" />
           </button>
@@ -143,7 +147,7 @@ onMounted(() => {
         <button type="button" class="key new" @click="createProfile().then((id) => select(id, true))">
           + New profile
         </button>
-        <button v-if="!managing" type="button" class="key" @click="startManaging">Manage</button>
+        <button v-if="!managing" type="button" class="key opens" @click="startManaging">Manage</button>
       </div>
 
       <div v-if="managing" class="manage">
@@ -170,41 +174,44 @@ onMounted(() => {
           </li>
         </ul>
         <div v-if="!confirmingBulk" class="actions">
-          <button type="button" class="text-button" @click="picked = deletable.map((p) => p.id)">Select all</button>
-          <button type="button" class="text-button" :disabled="!picked.length" @click="picked = []">Clear</button>
+          <button type="button" class="key" @click="picked = deletable.map((p) => p.id)">Select all</button>
+          <button type="button" class="key" :disabled="!picked.length" @click="picked = []">Clear</button>
           <button
             type="button"
-            class="text-button danger"
+            class="key danger"
             :disabled="!picked.length || !keepsOne"
             :title="keepsOne ? undefined : 'At least one profile has to stay'"
             @click="confirmingBulk = true"
           >
             Delete {{ picked.length || '' }}
           </button>
-          <button type="button" class="text-button done" @click="managing = false">Done</button>
+          <button type="button" class="key lit done" @click="managing = false">Done</button>
         </div>
         <div v-else class="actions confirm" role="alert">
           <span>Delete {{ picked.length }} profile{{ picked.length === 1 ? '' : 's' }}? This can't be undone.</span>
-          <button type="button" class="text-button" @click="confirmingBulk = false">Cancel</button>
-          <button type="button" class="text-button danger confirm-delete" @click="deletePicked">Delete</button>
+          <button type="button" class="key" @click="confirmingBulk = false">Cancel</button>
+          <button type="button" class="key danger confirm-delete" @click="deletePicked">Delete</button>
         </div>
         <p v-if="!keepsOne" class="help small">At least one profile has to stay. Untick one to delete the rest.</p>
       </div>
 
       <div v-if="!managing" class="profile">
-        <label class="name-field">
-          <span>Name</span>
-          <input
-            ref="nameInput"
-            :key="profile.id"
-            class="field"
-            :value="profile.name"
-            :maxlength="maxProfileNameLength"
-            aria-label="Profile name"
-            @change="rename"
-            @keydown.enter="($event.target as HTMLInputElement).blur()"
-          />
-        </label>
+        <div class="name-field">
+          <label :for="nameId">Name</label>
+          <!-- A field can't draw the frame's corner ticks itself, so a label around it does. -->
+          <label class="card box">
+            <input
+              :id="nameId"
+              ref="nameInput"
+              :key="profile.id"
+              :value="profile.name"
+              :maxlength="maxProfileNameLength"
+              aria-label="Profile name"
+              @change="rename"
+              @keydown.enter="($event.target as HTMLInputElement).blur()"
+            />
+          </label>
+        </div>
         <div class="star-field">
           <span aria-hidden="true">Star</span>
           <StarColorPicker
@@ -215,27 +222,23 @@ onMounted(() => {
         </div>
 
         <div v-if="!confirmingDelete" class="actions">
-          <button type="button" class="text-button" :disabled="position <= 0" @click="moveProfile(profile.id, -1)">
+          <button type="button" class="key" :disabled="position <= 0" @click="moveProfile(profile.id, -1)">
             Move earlier
           </button>
           <button
             type="button"
-            class="text-button"
+            class="key"
             :disabled="position >= profileList.length - 1"
             @click="moveProfile(profile.id, 1)"
           >
             Move later
           </button>
-          <button
-            type="button"
-            class="text-button"
-            @click="duplicateProfile(profile.id).then((id) => select(id, true))"
-          >
+          <button type="button" class="key" @click="duplicateProfile(profile.id).then((id) => select(id, true))">
             Duplicate
           </button>
           <button
             type="button"
-            class="text-button danger"
+            class="key danger"
             :disabled="!canDelete"
             :title="isRunning ? 'End the session to delete this profile' : undefined"
             @click="confirmingDelete = true"
@@ -245,8 +248,8 @@ onMounted(() => {
         </div>
         <div v-else class="actions confirm" role="alert">
           <span>Delete {{ profile.name }}?</span>
-          <button type="button" class="text-button" @click="confirmingDelete = false">Cancel</button>
-          <button type="button" class="text-button danger confirm-delete" @click="remove">Delete</button>
+          <button type="button" class="key" @click="confirmingDelete = false">Cancel</button>
+          <button type="button" class="key danger confirm-delete" @click="remove">Delete</button>
         </div>
       </div>
 
@@ -264,21 +267,19 @@ onMounted(() => {
 
     <footer>
       <template v-if="!confirmingReset">
-        <button type="button" class="text-button reset" @click="confirmingReset = true">Reset starter profiles</button>
+        <button type="button" class="key reset" @click="confirmingReset = true">Reset starter profiles</button>
         <p class="help small">
           Puts Writing, Deep Work and Wind Down back the way they shipped. Your own profiles are kept.
         </p>
       </template>
       <div v-else class="actions confirm" role="alert">
         <span>Reset the starter profiles? Changes you made to them will be lost.</span>
-        <button type="button" class="text-button" @click="confirmingReset = false">Cancel</button>
-        <button type="button" class="text-button danger confirm-reset" @click="reset">Reset</button>
+        <button type="button" class="key" @click="confirmingReset = false">Cancel</button>
+        <button type="button" class="key danger confirm-reset" @click="reset">Reset</button>
       </div>
       <!-- The one place the extension asks for support, like the app's Settings (PLAN.md §8). -->
       <p class="support">
-        <a class="mono" href="https://ko-fi.com/sortelone" target="_blank" rel="noopener noreferrer"
-          >Support Seiza on Ko-fi ↗</a
-        >
+        <a href="https://ko-fi.com/sortelone" target="_blank" rel="noopener noreferrer">Support Seiza on Ko-fi ↗</a>
       </p>
     </footer>
     <TourGuide v-if="touring !== undefined" v-model:step="touring" :steps="tourSteps" @end="touring = undefined" />
@@ -312,6 +313,18 @@ h1 {
   margin: 4px 0 24px;
 }
 
+/* A caret on a key that opens something: the tour, or the list to manage profiles in. */
+.opens::after {
+  content: '›';
+  display: inline-block;
+  font-weight: 300;
+  transition: translate 350ms var(--ease);
+}
+
+.opens:not(:disabled):hover::after {
+  translate: 2px 0;
+}
+
 .manage {
   margin-top: 8px;
 }
@@ -324,18 +337,21 @@ h1 {
   cursor: pointer;
 }
 
+.pick:has(input:disabled) {
+  cursor: default;
+}
+
 .pick input {
   margin-top: 3px;
-  accent-color: var(--glow);
+  accent-color: var(--act);
 }
 
 .manage .actions {
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
 .done {
   margin-left: auto;
-  color: var(--glow);
 }
 
 .profiles {
@@ -345,56 +361,74 @@ h1 {
   gap: 8px;
 }
 
-/* The profiles, as a segmented switch like the app's, the picked one lit from below. */
+/* The profiles, as star chips like the app's: each with its star, the picked one's corners lit
+   in its star's color. */
 .tabs {
   display: flex;
   flex: 1 1 auto;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--sky-raised);
+  gap: 6px;
 }
 
-.tabs button {
-  flex: 1;
-  padding: 9px 12px;
-  border-radius: 2px;
-  background: none;
-  color: var(--faint);
+.chip {
+  --t: rgb(185 204 255 / 0.4);
+  --tl: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  color: #d3d9ec;
   font-size: 13px;
   white-space: nowrap;
-  transition:
-    background 300ms,
-    color 300ms,
-    box-shadow 300ms;
+  transition: color 300ms;
 }
 
-.tabs button:hover {
-  color: var(--dim);
+.chip::before {
+  border-radius: 3px;
+  background-color: rgb(8 11 22 / 0.8);
 }
 
-.tabs button[aria-selected='true'] {
-  background: var(--sky-hover);
+.chip:hover {
   color: var(--starlight);
-  box-shadow: inset 0 -1px 0 #cfe0ff;
 }
 
+.chip[aria-selected='true'] {
+  --t: var(--c);
+  color: var(--starlight);
+  font-weight: 600;
+}
+
+.chip[aria-selected='true']::before,
+.chip[aria-selected='true']:hover::before {
+  border-color: color-mix(in srgb, var(--c) 30%, transparent);
+  background-color: color-mix(in srgb, var(--c) 9%, rgb(8 11 22 / 0.8));
+}
+
+/* The profile's star, aglow when it's the one picked. */
+.star {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: 0 0 5px var(--c);
+  transition: box-shadow 350ms;
+}
+
+.chip[aria-selected='true'] .star {
+  box-shadow:
+    0 0 4px 1px var(--c),
+    0 0 12px 3px color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+/* Running now: a small green status light, like the popup's. */
 .running {
   display: inline-block;
   width: 5px;
   height: 5px;
-  margin-left: 6px;
   border-radius: 50%;
-  background: var(--glow);
-  box-shadow: 0 0 6px var(--glow);
-  vertical-align: middle;
-}
-
-.new,
-.profiles > .key {
-  padding: 7px 10px;
+  background: #9fe3c9;
+  box-shadow: 0 0 6px #9fe3c9;
 }
 
 .profile {
@@ -402,7 +436,7 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 10px 16px;
   margin-top: 16px;
 }
 
@@ -417,7 +451,7 @@ h1 {
 .star-field {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   color: var(--dim);
 }
 
@@ -425,7 +459,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 
 .confirm span {
@@ -439,30 +473,35 @@ footer {
   border-top: 1px solid var(--line);
 }
 
-.reset {
-  margin-left: -8px;
-}
-
 footer .help.small {
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 /* Quiet, at the very bottom: no nags anywhere else. */
 .support {
   margin: 40px 0 0;
+  font-size: 12px;
   text-align: center;
 }
 
 .support a {
-  color: var(--faint);
+  color: var(--dim);
   text-decoration: underline;
-  text-decoration-color: var(--line-bright);
+  text-decoration-color: var(--act-line);
   text-underline-offset: 3px;
   transition: color 300ms;
 }
 
 .support a:hover,
 .support a:focus-visible {
-  color: var(--starlight);
+  color: var(--act);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .opens::after,
+  .chip,
+  .star {
+    transition: none;
+  }
 }
 </style>

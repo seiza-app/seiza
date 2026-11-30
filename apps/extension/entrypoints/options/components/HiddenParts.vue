@@ -19,7 +19,7 @@ const parts = computed(() => siteSettingsFor(sites.value ?? [], props.recipe.id)
         <span class="part" :title="part.selector">{{ part.label || part.selector }}</span>
         <button
           type="button"
-          class="text-button"
+          class="key"
           :disabled="locked"
           :aria-label="`Show ${part.label || part.selector} again`"
           @click="showPart(recipe.id, part.selector)"
@@ -33,15 +33,19 @@ const parts = computed(() => siteSettingsFor(sites.value ?? [], props.recipe.id)
 
 <style scoped>
 .hidden-parts {
-  margin-top: 8px;
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .label {
   margin: 0;
-  color: var(--faint);
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--dim);
+  font-size: 12.5px;
+}
+
+.list {
+  gap: 6px;
 }
 
 .list li {

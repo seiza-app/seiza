@@ -21,7 +21,7 @@ const checked = defineModel<boolean>({ required: true });
 .toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   padding: 8px 0;
   background: none;
@@ -42,34 +42,39 @@ const checked = defineModel<boolean>({ required: true });
   opacity: 0.5;
 }
 
-/* A small square track with a glowing dot that slides across. */
+/* A small square track in the clickable blue, with a dot that slides across and glows when on. */
 .track {
   flex: none;
   position: relative;
-  width: 30px;
-  height: 14px;
+  width: 34px;
+  height: 18px;
   box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 2px;
+  border: 1px solid var(--act-line);
+  border-radius: 3px;
   transition: border-color 400ms;
+}
+
+.toggle:not(:disabled):hover .track {
+  border-color: rgb(185 204 255 / 0.5);
 }
 
 .track::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 6px;
-  height: 6px;
+  top: 4px;
+  left: 4px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--faint);
+  background: var(--act);
   transition:
     translate 400ms var(--ease),
     background 400ms,
     box-shadow 400ms;
 }
 
-[aria-checked='true'] .track {
+[aria-checked='true'] .track,
+.toggle[aria-checked='true']:not(:disabled):hover .track {
   border-color: rgb(159 227 201 / 0.4);
 }
 

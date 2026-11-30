@@ -75,7 +75,8 @@ describe('the desktop app link', () => {
     const popup = await openPopup(t, tab);
     const popupText = await text(popup);
     expect(popupText).toContain('APP LINKED');
-    expect(popupText).toContain('LOCKED IN · DEEP WORK');
+    expect(popupText).toContain('LOCKED IN');
+    expect(await popup.$eval('.active .name', (el) => el.textContent)).toBe('Deep Work');
     expect(await popup.$eval('.elapsed', (el) => el.textContent)).toMatch(/^1[45]:\d\d$/);
     await tab.close();
   });

@@ -39,7 +39,7 @@ const note = computed(() => {
 
 <template>
   <div class="limit">
-    <button v-if="!limit" type="button" class="add" @click="setMinutes(limitMinuteChoices[1])">
+    <button v-if="!limit" type="button" class="key" @click="setMinutes(limitMinuteChoices[1])">
       + Add a time limit
     </button>
     <template v-else>
@@ -87,21 +87,6 @@ const note = computed(() => {
   margin-top: 8px;
 }
 
-/* Off: one quiet worded key. */
-.add {
-  padding: 4px 0;
-  background: none;
-  color: var(--faint);
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition: color 300ms;
-}
-
-.add:hover {
-  color: var(--starlight);
-}
-
 .row {
   display: grid;
   grid-template-columns: 92px 1fr;
@@ -112,19 +97,17 @@ const note = computed(() => {
 
 .label {
   color: var(--dim);
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
 }
 
-/* Spelled-out choices in a hairline frame, the picked one lit, like the level switch. */
+/* Spelled-out choices in a hairline frame, the picked one lit with a star, like the level switch. */
 .choices {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 4px;
   background: rgb(8 11 22 / 0.55);
 }
 
@@ -133,10 +116,8 @@ const note = computed(() => {
   padding: 5px 4px;
   border-radius: 2px;
   background: none;
-  color: var(--faint);
-  font: 9.5px var(--mono);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: var(--act);
+  font-size: 12px;
   white-space: nowrap;
   transition:
     color 300ms,
@@ -144,13 +125,24 @@ const note = computed(() => {
 }
 
 .choices button:hover {
-  color: var(--dim);
+  background: var(--act-fill);
 }
 
 .choices button[aria-checked='true'] {
-  background: rgb(220 228 255 / 0.08);
-  box-shadow: inset 0 -1px 0 #cfe0ff;
+  background: rgb(245 200 107 / 0.06);
   color: var(--starlight);
+}
+
+.choices button[aria-checked='true']::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 5px 2px 0;
+  border-radius: 50%;
+  background: #ffe6ad;
+  box-shadow: 0 0 5px 1px var(--glow);
+  vertical-align: middle;
 }
 
 .choices button:focus-visible {
@@ -159,7 +151,7 @@ const note = computed(() => {
 
 .note {
   margin: 6px 0 0;
-  color: var(--faint);
+  color: var(--dim);
   font-size: 12px;
   line-height: 1.45;
 }
