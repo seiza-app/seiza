@@ -1,6 +1,6 @@
 # ✦ Seiza
 
-A free, open-source focus app. Social media is light pollution: when you lock in, the noise fades and you can finally see the stars.
+A free, open-source focus app. Social media is light pollution: when you focus, the noise fades and you can finally see the stars.
 
 **Website:** [getseiza.app](https://getseiza.app)
 

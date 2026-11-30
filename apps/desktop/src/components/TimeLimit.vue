@@ -34,7 +34,7 @@ const note = computed(() => {
   if (!l) return '';
   const visit = `Each visit to ${props.siteName}${props.when ? ` ${props.when}` : ''} gets ${l.minutes} min, then its tab locks.`;
   return l.breakMinutes
-    ? `${visit} ${props.siteName} then stays locked in every tab for ${l.breakMinutes} min.`
+    ? `${visit} ${props.siteName} then stays locked for ${l.breakMinutes} min, in every tab.`
     : `${visit} Leave and come back for another visit.`;
 });
 </script>

@@ -344,7 +344,7 @@ const rename = (id: string, name: string) =>
     await nameConstellation(id, name);
     await loadNames();
   });
-// At the top of the Sky: the date, a quote for the day (the same one all day), the time locked in
+// At the top of the Sky: the date, a quote for the day (the same one all day), the time in sessions
 // today (counting the session going on, and time past the timer) and the streak running now. A
 // session counts on the day it started, as in the weekly report.
 const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
