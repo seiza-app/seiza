@@ -47,7 +47,7 @@ const session = computed(() => {
         <span class="dot" aria-hidden="true"></span>
         <span>{{ session }}</span>
         <span class="act key"
-          >{{ locked ? 'End' : 'Clear the sky' }} <span class="caret" aria-hidden="true">›</span></span
+          >{{ locked ? 'End' : 'Lock in' }} <span class="caret" aria-hidden="true">›</span></span
         >
       </button>
     </p>

@@ -66,7 +66,7 @@ const { locked, toggle } = useLock();
       <button class="switch" role="switch" :aria-checked="locked" @click="toggle">
         <span class="track" aria-hidden="true"></span>
         <span>
-          <strong>Clear the sky</strong>
+          <strong>Lock in</strong>
         </span>
       </button>
     </div>

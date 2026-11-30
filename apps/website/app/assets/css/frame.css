@@ -100,7 +100,7 @@
 }
 
 /* The session readout: whether you're locked in and for how long, then the action spelled out
-   on a small key ("Clear the sky ›" or "End ›"), whose corners close in when the readout is hovered. */
+   on a small key ("Lock in ›" or "End ›"), whose corners close in when the readout is hovered. */
 .session {
   display: inline-flex;
   align-items: center;
