@@ -202,7 +202,11 @@ onMounted(() => {
   resizer.observe(document.body);
   stopPageHook = nuxtApp.hook('page:finish', preparePage);
   preparePage();
-  requestAnimationFrame(() => document.body.classList.add('ready'));
+  // The hero's distractions pop in from where they start: hidden and a little small. On a first
+  // visit this can run before the browser has styled them at all, and then they'd appear at once
+  // with nothing to pop in from, so it asks for their starting style first and waits a frame.
+  document.querySelectorAll('.n').forEach((n) => getComputedStyle(n).opacity);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
 });
 
 onBeforeUnmount(() => {
