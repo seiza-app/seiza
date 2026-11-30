@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { addWeeks, weekStart } from '@lock-in/core';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { activity } from '../app';
+import Icon from './Icon.vue';
 
 // A month calendar for jumping to a week in the report: each row is a week, starting on the
 // first day of the week set on the computer. Days with a session get a dot, so it's easy to
-// see which weeks have something in them.
+// see which weeks have something in them. It opens with the week being shown in focus, so Tab
+// and Esc work straight away, and gives focus back to what opened it when it closes.
 const props = defineProps<{
   /** The start of the week being shown. */
   selected: number;
@@ -71,29 +73,40 @@ watch(
 const canPick = (start: number) => start >= props.earliest && start <= props.latest;
 const weekLabel = (start: number) =>
   `Week of ${new Date(start).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`;
+
+const picker = ref<HTMLElement>();
+let opener: HTMLElement | null = null;
+onMounted(() => {
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  void nextTick(() => picker.value?.querySelector<HTMLElement>('.week.selected')?.focus());
+});
+// Only if focus went with it, so a click elsewhere keeps its focus.
+onUnmounted(() => {
+  if (opener?.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus();
+});
 </script>
 
 <template>
-  <div class="card picker" role="dialog" aria-label="Pick a week" @keydown.esc.stop="emit('close')">
+  <div ref="picker" class="card picker" role="dialog" aria-label="Pick a week" @keydown.esc.stop="emit('close')">
     <div class="months">
       <button
         type="button"
-        class="arrow"
+        class="key arrow"
         aria-label="Month before"
         :disabled="month <= earliest"
         @click="month = addMonths(month, -1)"
       >
-        ‹
+        <Icon name="back" />
       </button>
       <span class="month mono">{{ title }}</span>
       <button
         type="button"
-        class="arrow"
+        class="key arrow"
         aria-label="Month after"
         :disabled="nextMonth > latest"
         @click="month = nextMonth"
       >
-        ›
+        <Icon name="next" />
       </button>
     </div>
     <div class="row weekdays mono" aria-hidden="true">
@@ -193,19 +206,7 @@ const weekLabel = (start: number) =>
 .arrow {
   width: 28px;
   height: 28px;
-  background: none;
-  color: var(--dim);
-  font: 13px var(--mono);
-  transition: color 300ms;
-}
-
-.arrow:hover:not(:disabled) {
-  color: var(--starlight);
-}
-
-.arrow:disabled {
-  opacity: 0.3;
-  cursor: default;
+  padding: 0;
 }
 
 .row {

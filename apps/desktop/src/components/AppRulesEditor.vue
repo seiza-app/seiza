@@ -2,8 +2,11 @@
 import type { AppAction, AppRule, InstalledApp } from '@lock-in/core';
 import { computed, ref } from 'vue';
 import { installedApps } from '../app';
+import Icon from './Icon.vue';
 import SegmentedControl from './SegmentedControl.vue';
 
+// A profile's Apps drawer: apps to close or hide while it runs, each with Close or Hide (Hide only
+// on macOS), picked from the apps installed on this computer.
 const props = defineProps<{ apps: AppRule[]; canHide: boolean }>();
 const emit = defineEmits<{ 'update:apps': [apps: AppRule[]] }>();
 
@@ -61,21 +64,16 @@ const setAction = (path: string, action: AppAction) =>
           :model-value="rule.action"
           @update:model-value="setAction(rule.path, $event)"
         />
-        <button
-          class="key"
-          type="button"
-          :title="`Remove ${rule.name}`"
-          :aria-label="`Remove ${rule.name}`"
-          @click="remove(rule.path)"
-        >
-          ×
-        </button>
+        <button class="key" type="button" :aria-label="`Remove ${rule.name}`" @click="remove(rule.path)">Remove</button>
       </li>
     </ul>
     <p v-else class="help">No apps yet.</p>
 
     <template v-if="picking">
-      <input v-model="search" class="card" type="search" placeholder="Search apps" aria-label="Search apps" />
+      <!-- A field can't draw the frame's corner ticks itself, so a label around it does. -->
+      <label class="card box">
+        <input v-model="search" type="search" placeholder="Search apps" aria-label="Search apps" />
+      </label>
       <p v-if="!installed" class="help">Looking for apps…</p>
       <ul v-else class="choices">
         <li v-for="app in choices" :key="app.path">
@@ -83,9 +81,11 @@ const setAction = (path: string, action: AppAction) =>
         </li>
         <li v-if="!choices.length" class="help">No apps match.</li>
       </ul>
-      <button class="card add mono" type="button" @click="picking = false">Cancel</button>
+      <div class="keys"><button class="key" type="button" @click="picking = false">Cancel</button></div>
     </template>
-    <button v-else class="card add mono" type="button" @click="startPicking">+ Add an app</button>
+    <div v-else class="keys">
+      <button class="key" type="button" @click="startPicking"><Icon name="plus" />Add an app</button>
+    </div>
 
     <!-- Hide is only offered on macOS, where Close is the app's own Quit. -->
     <p class="help">
@@ -102,7 +102,8 @@ const setAction = (path: string, action: AppAction) =>
 
 <style scoped>
 .editor {
-  padding: 6px 0 10px;
+  display: grid;
+  gap: 10px;
 }
 
 ul {
@@ -114,10 +115,10 @@ ul {
 .rules li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 0;
+  gap: 10px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .name {
@@ -128,35 +129,38 @@ ul {
 }
 
 .action {
-  width: 110px;
+  width: 130px;
 }
 
 .help {
-  margin: 8px 0 0;
-  color: var(--faint);
-  font-size: 11.5px;
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.box {
+  display: flex;
 }
 
 input {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 10px;
-  padding: 7px 9px;
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
   border: 0;
   outline: 0;
   background: none;
   color: var(--starlight);
-  font: 12px var(--mono);
+  font: inherit;
+  font-size: 13.5px;
 }
 
-input:focus {
-  --t: var(--tick-bright);
+input::placeholder {
+  color: var(--faint);
 }
 
 .choices {
   max-height: 200px;
-  margin-top: 4px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -166,23 +170,19 @@ input:focus {
   padding: 7px 8px;
   border-radius: 3px;
   background: none;
-  font-size: 12.5px;
+  color: var(--act);
+  font-size: 13.5px;
   text-align: left;
 }
 
 .choice:hover {
-  background: rgb(220 228 255 / 0.06);
-}
-
-.add {
-  margin-top: 10px;
-  padding: 6px 10px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.add:hover {
+  background: var(--act-fill);
   color: var(--starlight);
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 </style>

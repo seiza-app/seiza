@@ -4,6 +4,7 @@ import { formatDuration, starColorFor } from '@lock-in/core';
 import { computed, ref, watch } from 'vue';
 import ExploreView from './ExploreView.vue';
 import GoalCheck from './GoalCheck.vue';
+import Icon from './Icon.vue';
 import LaunchDock from './LaunchDock.vue';
 import SatelliteLaunch from './SatelliteLaunch.vue';
 import SatelliteOrbits from './SatelliteOrbits.vue';
@@ -31,6 +32,8 @@ const props = defineProps<{
    * installing now or can be installed here at all. */
   offerUpdate?: { version: string; installing: boolean; canInstall: boolean };
   starCount: number;
+  /** The profile of the session started last, which Start opens on. */
+  lastProfileId?: string;
   /** What the top of the page shows: the date, a quote for the day, time locked in today, and the streak running now. */
   glance: { date: string; quote?: { text: string; author?: string }; lockedInMs: number; streak: number };
   stardust: number;
@@ -143,9 +146,9 @@ watch(
           <!-- Offered once, the first time the Sky shows, and in Settings after that. -->
           <Unfold>
             <div v-if="offerTour && !session" class="card offer">
-              <span class="mono">✦ New here? · <b>1-min tour</b></span>
+              <span class="mono">New here? · <b>1-min tour</b></span>
               <span class="keys">
-                <button class="key next" type="button" @click="emit('tour', true)">Take the tour</button>
+                <button class="key primary" type="button" @click="emit('tour', true)">Take the tour</button>
                 <button class="key" type="button" @click="emit('tour', false)">No thanks</button>
               </span>
             </div>
@@ -154,12 +157,17 @@ watch(
           <Unfold>
             <div v-if="offerUpdate && !session" class="card offer update" role="status">
               <span class="mono"
-                >✦ {{ offerUpdate.installing ? 'Updating to' : 'New version' }} ·
+                >{{ offerUpdate.installing ? 'Updating to' : 'New version' }} ·
                 <b>Seiza {{ offerUpdate.version }}</b></span
               >
               <span v-if="!offerUpdate.installing" class="keys">
                 <button class="key" type="button" @click="emit('update', 'notes')">What's new ↗</button>
-                <button v-if="offerUpdate.canInstall" class="key next" type="button" @click="emit('update', 'install')">
+                <button
+                  v-if="offerUpdate.canInstall"
+                  class="key primary"
+                  type="button"
+                  @click="emit('update', 'install')"
+                >
                   Update and restart
                 </button>
                 <button class="key" type="button" @click="emit('update', 'later')">Later</button>
@@ -182,7 +190,7 @@ watch(
         <LaunchDock
           v-if="!session"
           :profiles="profiles"
-          :first-star="starCount === 0"
+          :last-profile-id="lastProfileId"
           @start="(id, goal) => emit('start', id, goal)"
         />
 
@@ -218,12 +226,17 @@ watch(
         </div>
 
         <div class="foot">
-          <button class="mono" type="button" title="Clear the screen and look around the sky" @click="exploring = true">
-            ⌖ Explore the sky
+          <button
+            class="explore"
+            type="button"
+            title="Clear the screen and look around the sky"
+            @click="exploring = true"
+          >
+            <Icon name="sky" />Explore the sky
           </button>
-          <span v-if="!session && months.length > 1" class="months mono">
+          <span v-if="!session && months.length > 1" class="months">
             <button type="button" aria-label="Earlier month" :disabled="shownIndex <= 0" @click="step(-1)">‹</button>
-            <b aria-live="polite" title="The month whose constellations the sky shows">{{ monthLabel }}</b>
+            <b class="mono" aria-live="polite" title="The month whose constellations the sky shows">{{ monthLabel }}</b>
             <button type="button" aria-label="Later month" :disabled="shownIndex >= months.length - 1" @click="step(1)">
               ›
             </button>
@@ -241,13 +254,13 @@ watch(
           </span>
           <button
             v-else-if="hasTasks"
-            class="end mono"
+            class="end tasks"
             type="button"
             aria-controls="tasks"
             :aria-expanded="showingTasks"
             @click="showingTasks = !showingTasks"
           >
-            Tasks <b>{{ counted(taskCount) }}</b> <span class="caret" aria-hidden="true">▾</span>
+            Tasks <b class="mono">{{ counted(taskCount) }}</b> <span class="turn" aria-hidden="true">▾</span>
           </button>
         </div>
       </div>
@@ -383,11 +396,6 @@ figcaption::before {
   row-gap: 6px;
 }
 
-.offer .next {
-  color: var(--starlight);
-  border-color: var(--tick);
-}
-
 /* Explore on the left, the month in the middle and the tasks on the right. */
 .foot {
   display: grid;
@@ -395,20 +403,38 @@ figcaption::before {
   align-items: center;
 }
 
+.foot {
+  text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
+}
+
+/* Explore, the months and Tasks: plain words in the clickable blue. */
 .foot button {
-  padding: 0;
+  padding: 2px 0;
   border-radius: 0;
   background: none;
+  color: var(--act);
+  font-size: 12.5px;
   transition: color 300ms;
+}
+
+.explore {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tasks b {
+  color: var(--starlight);
+  font-size: 11px;
 }
 
 .foot > button:first-child {
   justify-self: start;
 }
 
-.foot button:hover,
+.foot button:hover:not(:disabled),
 .foot button[aria-expanded='true'] {
-  color: var(--starlight);
+  color: #dbe5ff;
 }
 
 .end {
@@ -416,12 +442,12 @@ figcaption::before {
   justify-self: end;
 }
 
-.caret {
+.turn {
   display: inline-block;
   transition: rotate 400ms var(--ease);
 }
 
-[aria-expanded='true'] .caret {
+[aria-expanded='true'] .turn {
   rotate: 180deg;
 }
 

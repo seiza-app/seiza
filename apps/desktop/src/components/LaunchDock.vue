@@ -1,21 +1,53 @@
 <script setup lang="ts">
-import type { ProfileSummary, Strictness } from '@lock-in/core';
+import type { ProfileSummary } from '@lock-in/core';
 import { maxGoalLength, starColorFor } from '@lock-in/core';
-import { nextTick, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import Icon from './Icon.vue';
 
-// The row of profiles along the bottom of the sky. Each one spells out how its session works and
-// starts it; this is the only place the window starts sessions (PLAN §5, the Sky page). A profile
-// that asks for a goal (PLAN §7) turns the row into one line for it first, which can be left empty.
-defineProps<{ profiles: ProfileSummary[]; firstStar: boolean }>();
+// Starting a session, along the bottom of the sky: pick a profile from its star chips, each with
+// its timer, then one Start button in that profile's star color, which glides to the next one's
+// as you pick (PLAN §5, the Sky page). It opens on the profile used last. This is the only place
+// the window starts sessions. A profile that asks for a goal (PLAN §7) turns the frame into one
+// line for it first, which can be left empty.
+const props = defineProps<{ profiles: ProfileSummary[]; lastProfileId?: string }>();
 const emit = defineEmits<{ start: [profileId: string, goal?: string] }>();
 
-const strictness: Record<Strictness, string> = { gentle: 'Gentle', medium: 'Medium', hard: 'Hard' };
+const pickedId = ref(props.lastProfileId);
+// The pick stays on a profile that exists: the last one used, or the first.
+const picked = computed(
+  () =>
+    props.profiles.find((p) => p.id === pickedId.value) ??
+    props.profiles.find((p) => p.id === props.lastProfileId) ??
+    props.profiles[0],
+);
+watch(
+  () => props.lastProfileId,
+  (id) => (pickedId.value = id),
+);
+const colorOf = (profile: ProfileSummary) => starColorFor(profile.id, profile.starColor);
+
+/** A chip's timer, short: "45m", "1h", "1h30", or ∞ for none. */
+function shortTime(minutes: number) {
+  if (minutes <= 0) return '∞';
+  if (minutes < 60) return `${minutes}m`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)}h${rest ? String(rest).padStart(2, '0') : ''}`;
+}
+/** The Start button's timer, spelled out. */
+function longTime(minutes: number) {
+  if (minutes <= 0) return 'No timer';
+  if (minutes < 60) return `${minutes} min`;
+  const rest = minutes % 60;
+  return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
+}
 
 const asking = ref<ProfileSummary>();
 const goal = ref('');
 const goalField = useTemplateRef<HTMLInputElement>('goalField');
 
-async function pick(profile: ProfileSummary) {
+async function go() {
+  const profile = picked.value;
+  if (!profile) return;
   if (!profile.askGoal) {
     emit('start', profile.id);
     return;
@@ -35,18 +67,15 @@ function start() {
 
 <template>
   <section class="dock" aria-labelledby="start-a-session" data-tour="start">
-    <div class="label">
-      <span id="start-a-session" class="mono">▶ Start a session</span>
-      <span class="mono">{{ firstStar ? 'First star after 5 min of focus' : 'Pick a profile' }}</span>
-    </div>
+    <span id="start-a-session" class="label mono">Start a session</span>
     <form
       v-if="asking"
       class="card goal"
-      :style="{ '--c': starColorFor(asking.id, asking.starColor) }"
+      :style="{ '--c': colorOf(asking) }"
       @submit.prevent="start"
       @keydown.esc="asking = undefined"
     >
-      <label class="mono" for="session-goal">
+      <label class="ask" for="session-goal">
         <span class="dot" aria-hidden="true" /><b>{{ asking.name }}</b> · What will you get done?
       </label>
       <!-- An input can't draw the frame's corner ticks itself, so a label around it does. -->
@@ -60,115 +89,218 @@ function start() {
         />
       </label>
       <span class="choices">
-        <button class="card mono" type="button" @click="asking = undefined">‹ Back</button>
-        <button class="card mono go" type="submit">{{ goal.trim() ? '▶ Start' : '▶ Start without a goal' }}</button>
+        <button class="key" type="button" @click="asking = undefined">‹ Back</button>
+        <button class="key primary" type="submit">
+          <Icon name="play" />{{ goal.trim() ? 'Start' : 'Start without a goal' }}
+        </button>
       </span>
     </form>
-    <div v-else class="profiles" :style="{ '--columns': Math.min(3, profiles.length) }">
-      <button
-        v-for="profile in profiles"
-        :key="profile.id"
-        class="card profile"
-        type="button"
-        :title="`Start a ${profile.name} session`"
-        :style="{ '--c': starColorFor(profile.id, profile.starColor) }"
-        @click="pick(profile)"
-      >
-        <span class="name"><span class="dot" aria-hidden="true" />{{ profile.name }}</span>
-        <span class="mono">
-          <template v-if="profile.timer.minutes > 0">
-            {{ profile.timer.minutes }} min<br />{{ strictness[profile.timer.strictness] }}
-          </template>
-          <template v-else>No timer</template>
+    <div v-else-if="picked" class="card pick">
+      <div class="chips" role="radiogroup" aria-label="Profile to start">
+        <button
+          v-for="profile in profiles"
+          :key="profile.id"
+          class="card chip"
+          :class="{ on: profile.id === picked.id }"
+          type="button"
+          role="radio"
+          :aria-checked="profile.id === picked.id"
+          :style="{ '--c': colorOf(profile) }"
+          @click="pickedId = profile.id"
+        >
+          <span class="dot" aria-hidden="true" />{{ profile.name }}
+          <span
+            class="time"
+            :class="{ forever: profile.timer.minutes <= 0 }"
+            :title="profile.timer.minutes <= 0 ? 'No timer' : undefined"
+            >{{ shortTime(profile.timer.minutes) }}</span
+          >
+        </button>
+      </div>
+      <button class="card go" type="button" :style="{ '--pick': colorOf(picked) }" @click="go">
+        <span class="what">
+          <Icon name="play" />Start
+          <Transition name="swap" mode="out-in">
+            <b :key="picked.id">{{ picked.name }}</b>
+          </Transition>
         </span>
-        <span class="start mono" aria-hidden="true">▶ Start</span>
+        <Transition name="swap" mode="out-in">
+          <span :key="picked.id" class="length mono">{{ longTime(picked.timer.minutes) }}</span>
+        </Transition>
       </button>
     </div>
   </section>
 </template>
 
 <style scoped>
+/* The Start button's color, registered so it can glide from one profile's star to the next. */
+@property --pick {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f5c86b;
+}
+
 .dock {
   display: grid;
-  gap: 10px;
-}
-
-.label {
-  display: flex;
-  justify-content: space-between;
-}
-
-.label :first-child {
-  color: var(--dim);
-}
-
-.profiles {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), 1fr);
   gap: 8px;
 }
 
-.profile {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 12px 10px 9px;
-  background: none;
-  text-align: left;
+.label {
+  margin: 0 2px;
+  text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
 }
 
-.name {
+.pick {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+}
+
+.chips {
   display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* A star chip: corners lit in the profile's color when it's picked, and its star aglow. */
+.chip {
+  --t: rgb(185 204 255 / 0.4);
+  --tl: 5px;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
+  padding: 5px 10px;
+  background: none;
+  color: #d3d9ec;
   font-size: 12.5px;
+}
+
+.chip::before {
+  border-radius: 3px;
+  background-color: rgb(8 11 22 / 0.8);
+}
+
+.chip.on {
+  --t: var(--c);
+  color: var(--starlight);
   font-weight: 600;
-  overflow-wrap: anywhere;
 }
 
-.start {
-  margin-top: auto;
-  padding-top: 6px;
-  border-top: 1px dashed var(--line);
+.chip.on::before {
+  border-color: color-mix(in srgb, var(--c) 30%, transparent);
+  background-color: color-mix(in srgb, var(--c) 9%, rgb(8 11 22 / 0.8));
+}
+
+.chip.on .dot {
+  box-shadow:
+    0 0 4px 1px var(--c),
+    0 0 12px 3px color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+.time {
   color: var(--dim);
+  font: 400 11px var(--mono);
+}
+
+.time.forever {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.go {
+  --t: var(--pick);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: none;
+  font-size: 14px;
+  transition: --pick 700ms var(--ease);
+}
+
+.go::before {
+  border-color: color-mix(in srgb, var(--pick) 35%, transparent);
+  background-color: color-mix(in srgb, var(--pick) 9%, rgb(8 11 22 / 0.6));
   transition:
-    color 300ms,
-    text-shadow 300ms;
+    --pick 700ms var(--ease),
+    --t 350ms,
+    --tl 350ms var(--ease);
 }
 
-.name + .mono {
-  margin-bottom: 7px;
+.go:hover {
+  --t: var(--pick);
 }
 
-.profile:hover .start,
-.profile:focus-visible .start {
-  color: var(--c);
-  text-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
+.go:hover::before {
+  border-color: color-mix(in srgb, var(--pick) 50%, transparent);
+  background-color: color-mix(in srgb, var(--pick) 16%, rgb(8 11 22 / 0.6));
 }
 
-.profile:active {
-  scale: 0.98;
+.go:active {
+  scale: 0.99;
 }
 
-/* The goal for a profile that asks for one, in place of the row. */
+.what {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.what .icon {
+  color: var(--pick);
+}
+
+.what b {
+  font-weight: 600;
+}
+
+.length {
+  color: var(--dim);
+  font-size: 11.5px;
+}
+
+.swap-enter-active {
+  transition:
+    opacity 350ms var(--ease),
+    translate 350ms var(--ease);
+}
+
+.swap-leave-active {
+  transition: opacity 120ms;
+}
+
+.swap-enter-from {
+  opacity: 0;
+  translate: 0 3px;
+}
+
+.swap-leave-to {
+  opacity: 0;
+}
+
+/* The goal for a profile that asks for one, in place of the chips. */
 .goal {
   display: grid;
   gap: 8px;
   padding: 12px 10px 10px;
 }
 
-.goal .mono:first-child {
+.ask {
   display: flex;
   align-items: center;
   gap: 6px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.ask b {
+  color: var(--starlight);
+  font-weight: 600;
 }
 
 .box {
   display: flex;
-}
-
-.box:focus-within {
-  --t: var(--tick-bright);
 }
 
 .box input {
@@ -179,9 +311,8 @@ function start() {
   outline: 0;
   background: none;
   color: var(--starlight);
-  font:
-    12.5px system-ui,
-    sans-serif;
+  font: inherit;
+  font-size: 13.5px;
 }
 
 .choices {
@@ -190,20 +321,10 @@ function start() {
   gap: 8px;
 }
 
-.choices button {
-  padding: 6px 10px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.choices button:hover,
-.choices .go {
-  color: var(--starlight);
-}
-
-.choices .go:hover {
-  color: var(--c);
-  text-shadow: 0 0 8px color-mix(in srgb, var(--c) 60%, transparent);
+@media (prefers-reduced-motion: reduce) {
+  .go,
+  .go::before {
+    transition: none;
+  }
 }
 </style>

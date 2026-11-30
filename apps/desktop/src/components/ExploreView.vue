@@ -103,7 +103,7 @@ function saveName() {
         ✎
       </button>
     </div>
-    <button class="card exit mono" type="button" @click="emit('done')">Esc · Done exploring</button>
+    <button class="key exit" type="button" @click="emit('done')">Done exploring <span class="mono">Esc</span></button>
   </div>
 </template>
 
@@ -221,14 +221,9 @@ p {
   bottom: 14px;
   left: 50%;
   translate: -50% 0;
-  padding: 6px 11px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
 }
 
-.tool:hover:not(:disabled),
-.exit:hover {
+.tool:hover:not(:disabled) {
   color: var(--starlight);
 }
 </style>

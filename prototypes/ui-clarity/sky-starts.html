@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seiza · Start a session</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px 24px 40px;
+        background: #04060d;
+        color: #eef0f6;
+        font:
+          13px/1.5 system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      h1 small {
+        display: block;
+        color: #8890a8;
+        font-size: 12.5px;
+        font-weight: 400;
+      }
+      h1 a {
+        color: #b9ccff;
+      }
+      .count {
+        display: flex;
+        padding: 3px;
+        border: 1px solid rgb(255 255 255 / 0.1);
+        border-radius: 99px;
+        background: rgb(255 255 255 / 0.04);
+      }
+      .count button {
+        padding: 6px 16px;
+        border: 0;
+        border-radius: 99px;
+        background: none;
+        color: #a9b1cc;
+        font: inherit;
+        cursor: pointer;
+      }
+      .count button[aria-pressed='true'] {
+        background: rgb(255 255 255 / 0.12);
+        color: #fff;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px;
+      }
+      figure {
+        width: 400px;
+        margin: 0;
+      }
+      .frame {
+        width: 400px;
+        height: 600px;
+        overflow: hidden;
+        border: 1px solid rgb(255 255 255 / 0.12);
+        border-radius: 12px;
+      }
+      iframe {
+        display: block;
+        width: 400px;
+        height: 600px;
+        border: 0;
+      }
+      figcaption {
+        margin-top: 10px;
+      }
+      figcaption h2 {
+        margin: 0 0 4px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      figcaption p {
+        margin: 0 0 6px;
+        color: #c4cadf;
+      }
+      .tradeoff {
+        color: #f5c86b;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>
+        Start a session
+        <small
+          >Ways to fit any number of profiles on the Sky, in concept C. Strictness is gone; the timer stays.
+          <a href="index.html">All concepts</a></small
+        >
+      </h1>
+      <div class="count" role="group" aria-label="Profiles">
+        <button data-count="3" aria-pressed="false">3 profiles</button>
+        <button data-count="6" aria-pressed="true">6 profiles</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <figure>
+        <div class="frame"><iframe data-start="pick" title="1 · Pick, then start"></iframe></div>
+        <figcaption>
+          <h2>1 · Pick, then start</h2>
+          <p>
+            Star chips pick a profile, as on Profiles, and one wide button starts it, with its timer. The chips wrap
+            onto a second row when there are more.
+          </p>
+          <p class="tradeoff">
+            The tidiest with any number, but starting takes two clicks unless the profile you want is already picked. It
+            could remember the last one you used.
+          </p>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><iframe data-start="keys" title="2 · Start keys"></iframe></div>
+        <figcaption>
+          <h2>2 · Start keys</h2>
+          <p>
+            Each profile is one small key, two to a row, with its timer. Click one to start. Past three rows, the keys
+            scroll inside their frame.
+          </p>
+          <p class="tradeoff">One click to start and easy to scan, but it gets tall with many profiles.</p>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><iframe data-start="shelf" title="3 · Shelf"></iframe></div>
+        <figcaption>
+          <h2>3 · Shelf</h2>
+          <p>
+            Today's cards, minus strictness, in a row that scrolls sideways. The next card peeks in, and dots show there
+            are more.
+          </p>
+          <p class="tradeoff">Closest to today, but profiles past the third are out of sight until you scroll.</p>
+        </figcaption>
+      </figure>
+    </div>
+
+    <script>
+      const frames = [...document.querySelectorAll('iframe')];
+      const buttons = [...document.querySelectorAll('.count button')];
+      const load = (count) =>
+        frames.forEach(
+          (frame) => (frame.src = `c-glance-tiles.html?screen=sky&start=${frame.dataset.start}&count=${count}`),
+        );
+      for (const button of buttons)
+        button.addEventListener('click', () => {
+          buttons.forEach((b) => b.setAttribute('aria-pressed', b === button));
+          load(button.dataset.count);
+        });
+      load(6);
+    </script>
+  </body>
+</html>

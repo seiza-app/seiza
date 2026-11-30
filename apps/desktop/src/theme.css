@@ -15,6 +15,13 @@
   --tick-bright: color-mix(in srgb, var(--glint) 85%, transparent);
   --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The reticle look (prototypes/ui-clarity, look=reticle): lit corners mean "you can aim at
+     this", in a soft blue; things you only read sit in quiet panels, headed in an italic serif
+     like an observer's logbook. */
+  --act: #b9ccff;
+  --act-line: rgb(185 204 255 / 0.3);
+  --act-fill: rgb(185 204 255 / 0.09);
+  --serif: Georgia, 'Iowan Old Style', 'Times New Roman', serif;
   /* A quick, slightly bouncy spring for UI motion. */
   --spring: linear(
     0,
@@ -53,13 +60,29 @@ button {
   cursor: pointer;
 }
 
+/* The corner ticks' color and length, registered so they can glide when they close in. */
+@property --t {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(220 228 255 / 0.55);
+}
+
+@property --tl {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 9px;
+}
+
 /*
- * A frame over the night sky, like an instrument's readout: a hairline border with bright corner
- * ticks, drawn on a layer behind the content. Its background is tinted rather than blurred, since
- * blurring the sky behind it would be redone every frame the sky moves.
+ * A frame over the night sky. As a button (or a label around a field) it's something you can aim
+ * at: a hairline with lit corner ticks, which brighten and close in on hover like a sight locking
+ * on. Anything else framed is for reading: a quiet hairline panel with no ticks. Its background is
+ * tinted rather than blurred, since blurring the sky behind it would be redone every frame the sky
+ * moves.
  */
 .card {
   --t: var(--tick);
+  --tl: 9px;
   position: relative;
   z-index: 0;
   border-radius: 4px;
@@ -77,23 +100,41 @@ button {
 .card::before {
   border: 1px solid var(--line);
   background:
-    linear-gradient(var(--t), var(--t)) top left / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) top left / 1px 9px no-repeat,
-    linear-gradient(var(--t), var(--t)) top right / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) top right / 1px 9px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom left / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom left / 1px 9px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom right / 9px 1px no-repeat,
-    linear-gradient(var(--t), var(--t)) bottom right / 1px 9px no-repeat,
+    linear-gradient(var(--t), var(--t)) top left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / 1px var(--tl) no-repeat,
     rgb(8 11 22 / 0.62);
   transition:
+    --t 350ms,
+    --tl 350ms var(--ease),
     border-color 400ms,
     background-color 400ms;
 }
 
-button.card:hover::before {
+button.card:not(:disabled):hover,
+label.card:focus-within {
+  --t: var(--tick-bright);
+  --tl: 15px;
+}
+
+button.card:not(:disabled):hover::before {
   border-color: rgb(220 228 255 / 0.22);
-  background-color: rgb(20 26 48 / 0.66);
+  background-color: rgb(20 26 48 / 0.7);
+}
+
+/* Something to read: a quiet panel, no ticks. */
+.card:not(button, label, a) {
+  border-radius: 8px;
+}
+
+.card:not(button, label, a)::before {
+  border-color: rgb(220 228 255 / 0.09);
+  background: rgb(8 11 22 / 0.72);
 }
 
 /*
@@ -121,7 +162,7 @@ button.card:hover::before {
     linear-gradient(115deg, transparent 30%, rgb(220 228 255 / 0.025) 42%, transparent 54%);
 }
 
-/* A small uppercase monospace readout, with the figures in it brighter. */
+/* A small uppercase monospace readout, with the figures in it brighter. Only ever for reading. */
 .mono {
   font: 10px/1.5 var(--mono);
   letter-spacing: 0.08em;
@@ -132,6 +173,14 @@ button.card:hover::before {
 .mono b {
   color: var(--dim);
   font-weight: 500;
+}
+
+/* A heading in a reading panel, like a line in an observer's logbook. */
+.log-title {
+  margin: 0;
+  color: var(--starlight);
+  font: italic 400 17px/1.3 var(--serif);
+  letter-spacing: 0.01em;
 }
 
 /* A small glowing status dot, in `--c`. */
@@ -145,27 +194,106 @@ button.card:hover::before {
   box-shadow: 0 0 6px var(--c, #9fe3c9);
 }
 
-/* A small worded key, like Done or Later. */
-.key {
-  padding: 2px 5px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: none;
-  color: var(--dim);
-  font: 9.5px var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transition:
-    color 300ms,
-    border-color 300ms;
+/* ✦, kept for things in your sky: a week's constellation, a rare event. */
+.sky-mark {
+  color: var(--glint);
+  text-shadow: 0 0 6px rgb(220 228 255 / 0.6);
 }
 
-.key:hover {
-  color: var(--starlight);
-  border-color: rgb(220 228 255 / 0.3);
+/*
+ * A worded key, like Done, Remove or Move up: plain words in the clickable blue, with small lit
+ * corners that close in on hover. `.primary` is the one to press; `.danger` deletes something.
+ */
+.key {
+  --t: rgb(185 204 255 / 0.7);
+  --tl: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgb(185 204 255 / 0.14);
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--t), var(--t)) top left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) top right / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom left / 1px var(--tl) no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / var(--tl) 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) bottom right / 1px var(--tl) no-repeat,
+    var(--key-bg, rgb(8 11 22 / 0.6));
+  background-origin: border-box;
+  color: var(--act);
+  font:
+    12.5px/1.3 system-ui,
+    -apple-system,
+    sans-serif;
+  white-space: nowrap;
+  transition:
+    --t 350ms,
+    --tl 350ms var(--ease),
+    color 300ms,
+    border-color 350ms;
+}
+
+.key:not(:disabled):hover {
+  --t: #eef3ff;
+  --tl: 10px;
+  --key-bg: rgb(20 28 52 / 0.85);
+  border-color: rgb(185 204 255 / 0.28);
+  color: #dbe5ff;
+}
+
+.key:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.key.primary {
+  --key-bg: rgb(185 204 255 / 0.1);
+}
+
+.key.danger {
+  --t: rgb(255 179 168 / 0.8);
+  color: #ffb3a8;
+}
+
+/* Tiles (Tile.vue), two to a row. */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* A small uppercase label over a group, like "More for Writing". */
+.section-label {
+  margin: 16px 2px 8px;
+  text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
+}
+
+/* A caret on whatever opens a drawer, leaning forward as the corners close in. */
+.caret {
+  display: inline-block;
+  color: var(--act);
+  font-weight: 300;
+  transition: translate 350ms var(--ease);
+}
+
+:hover > .caret {
+  translate: 2px 0;
 }
 
 :focus-visible {
   outline: 1px solid #cfe0ff;
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card::before,
+  .key,
+  .caret {
+    transition: none;
+  }
 }

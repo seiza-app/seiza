@@ -102,7 +102,7 @@ const lockHelp = computed(() => {
       @cancel="endingEarly = false"
     />
     <template v-else>
-      <button class="card end mono" type="button" @click="requestEnd">{{ lock ? 'End early' : 'End session' }}</button>
+      <button class="key end" type="button" @click="requestEnd">{{ lock ? 'End early' : 'End session' }}</button>
       <p v-if="lockHelp" class="help">{{ lockHelp }}</p>
     </template>
   </section>
@@ -246,14 +246,6 @@ p {
 
 .end {
   margin-top: 12px;
-  padding: 6px 12px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.end:hover {
-  color: var(--starlight);
 }
 
 .end-early {

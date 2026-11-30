@@ -1,0 +1,2349 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>C · Glance tiles</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      /* C · Glance tiles. Everything a profile or Settings holds is laid out as a grid of tiles you
+         can take in at a glance: an icon, a name and what it's set to now. A tile opens a sheet over
+         the page with just that setting, what it does, and a Done button. Which profile you're
+         changing is picked from a row of star chips at the top, so it's always clear whose settings
+         these are. */
+      :root {
+        --act: #b9ccff;
+        --act-line: rgb(185 204 255 / 0.3);
+        --act-fill: rgb(185 204 255 / 0.09);
+        --backing: rgb(8 11 22 / 0.72);
+      }
+
+      /* Off the Sky, a veil dims the stars behind the page so its words stay easy to read. */
+      #veil {
+        position: fixed;
+        inset: 0;
+        background: rgb(8 11 22 / 0.5);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 700ms var(--ease);
+      }
+      body:not(.on-sky) #veil {
+        opacity: 1;
+      }
+      .mono,
+      .today,
+      .hero {
+        text-shadow:
+          0 0 8px rgb(8 11 22 / 0.9),
+          0 0 2px rgb(8 11 22);
+      }
+
+      /* The page nav: icon and word pills. A lit pill glides to the page you pick, and its icon
+         turns gold. */
+      nav.pages {
+        position: relative;
+        display: flex;
+        gap: 4px;
+        margin: 12px 0;
+        padding: 3px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        background: var(--backing);
+      }
+      nav.pages .lit {
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        left: 0;
+        border: 1px solid rgb(245 200 107 / 0.55);
+        border-radius: 99px;
+        background: rgb(245 200 107 / 0.11);
+        box-shadow: 0 0 14px rgb(245 200 107 / 0.12);
+        transition:
+          translate 520ms cubic-bezier(0.3, 1.35, 0.5, 1),
+          width 520ms cubic-bezier(0.3, 1.35, 0.5, 1);
+      }
+      nav.pages button {
+        position: relative;
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        padding: 6px 0;
+        border-radius: 99px;
+        color: var(--act);
+        font-size: 12px;
+        white-space: nowrap;
+        transition: color 300ms;
+      }
+      nav.pages button:not([aria-current='page']):hover {
+        color: #dbe5ff;
+      }
+      nav.pages button[aria-current='page'] {
+        color: var(--starlight);
+      }
+      nav.pages button .i {
+        transition: color 300ms;
+      }
+      nav.pages button[aria-current='page'] .i {
+        color: var(--glow);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 7px 14px;
+        border: 1px solid var(--act-line);
+        border-radius: 99px;
+        color: var(--act);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: var(--act-fill);
+      }
+      .btn.primary {
+        background: var(--act-fill);
+      }
+      .btn.danger {
+        border-color: rgb(255 150 140 / 0.35);
+        color: #ffb3a8;
+      }
+
+      /* Sky */
+      .satellite {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        padding: 10px 12px;
+        color: var(--faint);
+        font-size: 13px;
+      }
+      .satellite .btn {
+        margin-left: auto;
+        padding: 3px 12px;
+      }
+      .explore {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 10px 0 2px;
+        color: var(--act);
+        font-size: 12.5px;
+      }
+      .start-head {
+        display: flex;
+        justify-content: space-between;
+        margin: 0 2px 8px;
+      }
+
+      /* Starts, the way it is now: one card per profile. */
+      .starts-cards {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .start-card {
+        display: grid;
+        justify-items: start;
+        gap: 2px;
+        padding: 10px;
+      }
+      .start-card b {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .start-card .btn {
+        width: 100%;
+        margin-top: 10px;
+        padding: 5px 0;
+      }
+      .time {
+        color: var(--dim);
+        font: 12px var(--mono);
+      }
+
+      /* Starts 1 · a shelf of cards that scrolls sideways, the next one peeking in. */
+      .shelf {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        margin: 0 -16px;
+        padding: 0 16px 4px;
+        scroll-snap-type: x mandatory;
+        scroll-padding: 0 16px;
+        scrollbar-width: none;
+        mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 28px), transparent);
+      }
+      .shelf .start-card {
+        flex: 0 0 128px;
+        scroll-snap-align: start;
+      }
+      .shelf-dots {
+        display: flex;
+        justify-content: center;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      .shelf-dots i {
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--faint);
+        opacity: 0.5;
+      }
+      .shelf-dots i.on {
+        background: var(--starlight);
+        opacity: 1;
+      }
+
+      /* Starts 2 · pick a profile from star chips, then one big Start. */
+      .pick {
+        padding: 10px;
+      }
+      .pick .chips {
+        flex-wrap: wrap;
+        overflow: visible;
+        margin: 0 0 10px;
+      }
+      /* The Start button wears the picked profile's star color, and glides to the next one's. */
+      @property --pick {
+        syntax: '<color>';
+        inherits: true;
+        initial-value: #f5c86b;
+      }
+      @property --fill {
+        syntax: '<percentage>';
+        inherits: false;
+        initial-value: 13%;
+      }
+      .go {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        padding: 9px 14px;
+        border: 1px solid color-mix(in srgb, var(--pick) 55%, transparent);
+        border-radius: 99px;
+        background: color-mix(in srgb, var(--pick) var(--fill), transparent);
+        box-shadow: 0 0 18px color-mix(in srgb, var(--pick) 14%, transparent);
+        font-size: 14px;
+        transition:
+          --pick 700ms var(--ease),
+          --fill 300ms;
+      }
+      .go:hover {
+        --fill: 20%;
+      }
+      .go .i {
+        color: var(--pick);
+      }
+      .go .swap {
+        animation: swap 450ms var(--ease);
+      }
+      @keyframes swap {
+        from {
+          opacity: 0;
+          translate: 0 3px;
+        }
+      }
+      /* What the picked profile does, in plain words so it doesn't read as part of the label. */
+      .start-head {
+        align-items: baseline;
+      }
+      .brief {
+        color: var(--dim);
+        font-size: 11.5px;
+        text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
+      }
+      .chip-time.forever {
+        font-size: 13px;
+        line-height: 1;
+      }
+      .start-head .swap {
+        animation: swap 450ms var(--ease);
+      }
+      .chip .chip-time {
+        color: var(--dim);
+        font: 11px var(--mono);
+        font-weight: 400;
+      }
+      .go span {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .go b {
+        font-weight: 600;
+      }
+
+      /* Starts 3 · every profile is its own small start key, two to a row. */
+      .keys {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        max-height: 152px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+      }
+      .keys button {
+        display: grid;
+        grid-template-columns: auto 1fr auto auto;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 11px;
+        text-align: left;
+        font-size: 13.5px;
+      }
+      .keys button:hover::before {
+        border-color: var(--act-line);
+        background-color: rgb(20 28 52 / 0.75);
+      }
+      .keys b {
+        overflow: hidden;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .keys .i {
+        width: 12px;
+        color: var(--act);
+      }
+
+      /* Profiles: whose settings these are, picked from star chips. */
+      .chips {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        margin: 0 0 12px;
+        padding-bottom: 2px;
+        scrollbar-width: none;
+      }
+      .chip {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border: 1px solid rgb(220 228 255 / 0.16);
+        border-radius: 99px;
+        background: var(--backing);
+        color: #d3d9ec;
+        font-size: 12.5px;
+        transition:
+          background-color 300ms,
+          border-color 300ms;
+      }
+      .chip:hover {
+        border-color: var(--act-line);
+        color: var(--starlight);
+      }
+      .chip[aria-pressed='true'] {
+        border-color: color-mix(in srgb, var(--c) 65%, transparent);
+        background: color-mix(in srgb, var(--c) 18%, rgb(8 11 22 / 0.85));
+        color: var(--starlight);
+        font-weight: 600;
+      }
+      .chip.add {
+        color: var(--act);
+        border-style: dashed;
+        border-color: var(--act-line);
+      }
+
+      .hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        margin: 0 2px 10px;
+      }
+      .hero h2 {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 500;
+      }
+      .hero .count {
+        color: var(--c);
+        font: 300 20px/1 var(--mono);
+        text-align: right;
+      }
+
+      /* Tiles: each one plainly a button, with what it's set to now. */
+      .tiles {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .tile {
+        display: grid;
+        align-content: start;
+        gap: 3px;
+        min-height: 78px;
+        padding: 11px 12px;
+        text-align: left;
+      }
+      .tile::before {
+        background-color: rgb(8 11 22 / 0.78);
+      }
+      .tile:hover::before {
+        border-color: var(--act-line);
+        background-color: rgb(20 28 52 / 0.85);
+      }
+      .tile .label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--starlight);
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .tile .label .i {
+        color: var(--act);
+      }
+      .tile .value {
+        color: var(--dim);
+        font-size: 12px;
+        line-height: 1.35;
+      }
+      .tile.wide {
+        grid-column: span 2;
+        min-height: 0;
+      }
+      .section-label {
+        margin: 16px 2px 8px;
+      }
+
+      /* A sheet over the page for one setting, with Done to close it. */
+      .scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+        background: rgb(4 6 14 / 0.6);
+        animation: fade 250ms;
+      }
+      .sheet {
+        position: fixed;
+        inset: 70px 0 0;
+        z-index: 6;
+        display: flex;
+        flex-direction: column;
+        border-top: 1px solid rgb(220 228 255 / 0.18);
+        border-radius: 14px 14px 0 0;
+        background: rgb(11 15 30 / 0.98);
+        box-shadow: 0 -12px 40px rgb(0 0 0 / 0.5);
+        animation: up 380ms var(--ease);
+      }
+      .sheet header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 16px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      .sheet header h3 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .sheet header h3 .crumb {
+        color: var(--dim);
+        font-weight: 400;
+      }
+      .sheet .body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px 16px 24px;
+      }
+      @keyframes up {
+        from {
+          translate: 0 40px;
+          opacity: 0;
+        }
+      }
+      @keyframes fade {
+        from {
+          opacity: 0;
+        }
+      }
+
+      /* Your week: which week, its constellation, then its story as tiles that open sheets. */
+      body.on-week #veil {
+        opacity: 0.6;
+      }
+      .weeknav {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+      }
+      .weeknav .round {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border: 1px solid var(--act-line);
+        border-radius: 50%;
+        background: var(--backing);
+        color: var(--act);
+      }
+      .weeknav .round:hover {
+        background: rgb(20 28 52 / 0.85);
+      }
+      .weeknav .round:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      .weeknav .which {
+        display: grid;
+        justify-items: center;
+        padding: 5px 0;
+        border: 1px solid var(--act-line);
+        border-radius: 99px;
+        background: var(--backing);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .weeknav .which small {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--act);
+        font-size: 11.5px;
+        font-weight: 400;
+      }
+      .weeknav .which small .i {
+        width: 11px;
+        height: 11px;
+      }
+      .named {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        margin: 4px 0 12px;
+        font-size: 13px;
+        text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
+      }
+      .named b {
+        color: var(--glint);
+        font-weight: 500;
+        letter-spacing: 0.02em;
+      }
+      .named button {
+        color: var(--act);
+        font-size: 12px;
+      }
+      .tile .big {
+        font: 300 24px/1.1 var(--mono);
+        color: var(--starlight);
+      }
+      .tile .big small {
+        margin-left: 6px;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .tile .trend {
+        color: #9fe3c9;
+      }
+      .days {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        align-items: end;
+        gap: 6px;
+        height: 46px;
+        margin-top: 8px;
+      }
+      .days i {
+        border-radius: 2px 2px 0 0;
+        background: rgb(185 204 255 / 0.35);
+      }
+      .days i.peak {
+        background: var(--glow);
+        box-shadow: 0 0 8px rgb(245 200 107 / 0.4);
+      }
+      .day-names {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 6px;
+        text-align: center;
+      }
+      .stack {
+        display: flex;
+        gap: 2px;
+        height: 6px;
+        margin: 6px 0 2px;
+      }
+      .stack i {
+        border-radius: 2px;
+        background: var(--c);
+      }
+      .chart {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        align-items: end;
+        gap: 8px;
+        height: 110px;
+        margin: 4px 0 4px;
+      }
+      .chart div {
+        position: relative;
+        display: flex;
+        align-items: end;
+        justify-content: center;
+        gap: 2px;
+        height: 100%;
+      }
+      .chart i {
+        width: 40%;
+        border-radius: 2px 2px 0 0;
+        background: rgb(185 204 255 / 0.55);
+      }
+      .chart i.before {
+        background: none;
+        border: 1px dashed rgb(185 204 255 / 0.35);
+        border-bottom: 0;
+      }
+      .chart i.peak {
+        background: var(--glow);
+      }
+      .hours {
+        display: grid;
+        grid-template-columns: repeat(24, 1fr);
+        align-items: end;
+        gap: 2px;
+        height: 54px;
+      }
+      .hours i {
+        min-height: 2px;
+        border-radius: 1px;
+        background: #ff9f9f;
+        opacity: 0.8;
+      }
+      .hour-names {
+        display: flex;
+        justify-content: space-between;
+      }
+
+      /* Quick settings and key figures, on the page rather than in a tile. */
+      .quick {
+        display: grid;
+        gap: 10px;
+        padding: 12px 14px 12px;
+      }
+      .quick::before {
+        background-color: rgb(8 11 22 / 0.8);
+      }
+      .qrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 14px;
+      }
+      .qrow .text {
+        width: 200px;
+        padding: 6px 12px;
+      }
+      .picks button {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--s);
+        box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+        transition: box-shadow 250ms;
+      }
+      .picks button[aria-checked='true'] {
+        box-shadow:
+          0 0 0 2px #0b0f1e,
+          0 0 0 3.5px var(--starlight),
+          0 0 10px var(--s);
+      }
+      .length-value {
+        min-width: 84px !important;
+        font-family: var(--mono);
+      }
+      .stars-line {
+        margin: 0;
+      }
+      .quick .help {
+        margin-top: -4px;
+      }
+
+      .dial {
+        position: relative;
+        height: 34px;
+        overflow: hidden;
+        container-type: inline-size;
+        cursor: grab;
+        touch-action: pan-y;
+        user-select: none;
+        mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+      }
+      .dial.dragging {
+        cursor: grabbing;
+      }
+      .dial:focus-visible {
+        outline: none;
+      }
+      .dial:focus-visible .marker {
+        box-shadow:
+          0 0 8px var(--c),
+          0 0 0 3px rgb(207 224 255 / 0.25);
+      }
+      /* Three times the dial's width holds six hours; a tick every 5 minutes, a long one every 30. */
+      .tape {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: calc(100cqw * 3);
+        background:
+          repeating-linear-gradient(90deg, rgb(220 228 255 / 0.45) 0 1px, transparent 1px calc(100cqw / 4)) bottom /
+            100% 12px no-repeat,
+          repeating-linear-gradient(90deg, rgb(220 228 255 / 0.22) 0 1px, transparent 1px calc(100cqw / 24)) bottom /
+            100% 6px no-repeat;
+        translate: calc(50cqw - var(--at) * 100cqw / 120) 0;
+        transition: translate 450ms var(--ease);
+      }
+      .dragging .tape {
+        transition: none;
+      }
+      .tape span {
+        position: absolute;
+        top: 2px;
+        translate: -50% 0;
+        transition: color 300ms;
+        text-shadow: none;
+      }
+      .tape span.near {
+        color: var(--dim);
+      }
+      .marker {
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        width: 1px;
+        height: 18px;
+        background: var(--c);
+        box-shadow: 0 0 8px var(--c);
+      }
+
+      .focus-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .focus-head .label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      .focus-head .label .i {
+        color: var(--act);
+      }
+      .big {
+        font: 300 24px/1.1 var(--mono);
+        color: var(--starlight);
+      }
+      .big small {
+        margin-left: 6px;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      .trend {
+        color: #9fe3c9 !important;
+      }
+      .trace {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+      .trace polyline {
+        fill: none;
+      }
+      .trace .this {
+        stroke: var(--glow);
+        stroke-width: 1.4;
+        filter: drop-shadow(0 0 4px rgb(245 200 107 / 0.6));
+      }
+      .trace .before {
+        stroke: rgb(220 228 255 / 0.3);
+        stroke-dasharray: 3 4;
+      }
+      .trace circle {
+        fill: #0b1020;
+        stroke: var(--glow);
+      }
+      .trace circle.top {
+        fill: var(--glow);
+      }
+      .trace .peak-line {
+        stroke: rgb(245 200 107 / 0.5);
+      }
+      .trace text {
+        font: 9px var(--mono);
+        letter-spacing: 0.08em;
+      }
+      .trace .peak {
+        fill: var(--glow);
+      }
+      .trace .axis {
+        fill: var(--faint);
+        text-anchor: middle;
+      }
+      .legend {
+        margin: -4px 0 0;
+        text-align: center;
+      }
+      .split {
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+      }
+      .split > div {
+        display: flex;
+        justify-content: space-between;
+      }
+      .split > div > span:first-child {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Your week's smaller parts: a heading with its figure, then a line or two. */
+      .quick.part {
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .line-note,
+      .note-text {
+        margin: 0;
+        color: var(--dim);
+        font-size: 12.5px;
+        line-height: 1.45;
+      }
+      .line-note b {
+        color: var(--starlight);
+        font-weight: 500;
+      }
+      .note-text {
+        color: #d3d9ec;
+        font-size: 13px;
+      }
+      .note-text + .note-text {
+        padding-top: 6px;
+        border-top: 1px dashed var(--line);
+      }
+      .big small + small {
+        margin-left: 8px;
+      }
+      /* The one way deeper from a part: a worded link that opens a sheet. */
+      .more {
+        display: inline-flex;
+        align-items: center;
+        justify-self: start;
+        gap: 4px;
+        margin-top: 2px;
+        padding: 5px 8px 5px 12px;
+        border: 1px solid var(--act-line);
+        border-radius: 99px;
+        color: var(--act);
+        font-size: 12.5px;
+      }
+      .more:hover {
+        background: var(--act-fill);
+      }
+      .more .i {
+        width: 12px;
+      }
+
+      /* Inside a sheet: what it's for at the top, then each setting with a line on what it does. */
+      .about {
+        display: flex;
+        gap: 9px;
+        margin: 0 0 16px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgb(185 204 255 / 0.06);
+        color: #d3d9ec;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .about .i {
+        margin-top: 2px;
+        color: var(--act);
+      }
+      .field {
+        display: grid;
+        gap: 6px;
+        padding: 12px 0;
+        border-top: 1px solid var(--line);
+      }
+      .about + .field,
+      .field:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+      .field > .help,
+      .help {
+        margin: 0;
+        color: var(--dim);
+        font-size: 12px;
+        line-height: 1.45;
+      }
+      .line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 14px;
+      }
+      .line.sub {
+        padding-left: 12px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      .seg {
+        display: grid;
+        grid-auto-columns: 1fr;
+        grid-auto-flow: column;
+        gap: 2px;
+        padding: 2px;
+        border: 1px solid var(--line);
+        border-radius: 99px;
+      }
+      .seg button {
+        padding: 6px 4px;
+        border-radius: 99px;
+        color: var(--act);
+        font-size: 12.5px;
+      }
+      .seg button:hover {
+        background: var(--act-fill);
+      }
+      .seg button[aria-checked='true'] {
+        background: rgb(245 200 107 / 0.13);
+        box-shadow: inset 0 0 0 1px rgb(245 200 107 / 0.5);
+        color: var(--starlight);
+      }
+      .list {
+        display: grid;
+        margin: 2px 0;
+      }
+      .list > div {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 13.5px;
+      }
+      .list small {
+        display: block;
+        color: var(--faint);
+        font-size: 11.5px;
+      }
+      input.text,
+      textarea.text {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid var(--act-line);
+        border-radius: 12px;
+        background: rgb(8 11 22 / 0.6);
+        font: inherit;
+        font-size: 13.5px;
+        resize: none;
+      }
+      input.text {
+        border-radius: 99px;
+      }
+      .row-btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .swatches {
+        display: flex;
+        gap: 8px;
+      }
+      .swatches span {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--s);
+      }
+      .swatches span.on {
+        box-shadow:
+          0 0 0 2px #0b0f1e,
+          0 0 0 3px var(--starlight);
+      }
+      .swatches span.locked {
+        opacity: 0.3;
+      }
+
+      .site {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .site .sub {
+        display: block;
+        color: var(--faint);
+        font-size: 11.5px;
+      }
+      .site .name {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--starlight);
+        text-align: left;
+      }
+      .site .name .i {
+        color: var(--act);
+        width: 12px;
+      }
+      .picker {
+        position: relative;
+      }
+      .picker > button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 116px;
+        justify-content: space-between;
+        padding: 5px 8px 5px 10px;
+        border: 1px solid var(--act-line);
+        border-radius: 99px;
+        color: var(--starlight);
+        font-size: 12.5px;
+      }
+      .picker > button::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--l);
+      }
+      .picker > button span {
+        flex: 1;
+        text-align: left;
+      }
+      .picker > button .i {
+        width: 12px;
+        color: var(--act);
+      }
+      .menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
+        z-index: 2;
+        width: 230px;
+        padding: 4px;
+        border: 1px solid rgb(220 228 255 / 0.18);
+        border-radius: 10px;
+        background: #121831;
+        box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+      }
+      .menu button {
+        display: block;
+        width: 100%;
+        padding: 7px 9px;
+        border-radius: 7px;
+        text-align: left;
+        font-size: 13px;
+      }
+      .menu button:hover {
+        background: var(--act-fill);
+      }
+      .menu button small {
+        display: block;
+        color: var(--dim);
+        font-size: 11.5px;
+      }
+      .menu button[aria-checked='true'] {
+        box-shadow: inset 2px 0 0 var(--glow);
+      }
+      .toggles {
+        grid-column: span 2;
+        display: grid;
+        gap: 8px;
+        padding: 4px 0 4px 18px;
+      }
+      .toggles .line {
+        font-size: 13.5px;
+      }
+      .switch {
+        position: relative;
+        flex: none;
+        width: 34px;
+        height: 20px;
+        border: 1px solid var(--act-line);
+        border-radius: 10px;
+      }
+      .switch::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--act);
+        transition: translate 250ms var(--ease);
+      }
+      .switch[aria-checked='true'] {
+        background: rgb(185 204 255 / 0.25);
+      }
+      .switch[aria-checked='true']::after {
+        translate: 14px 0;
+        background: var(--starlight);
+      }
+      .stepper {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        border: 1px solid var(--act-line);
+        border-radius: 99px;
+      }
+      .stepper button {
+        width: 28px;
+        height: 28px;
+        color: var(--act);
+      }
+      .stepper span {
+        min-width: 56px;
+        text-align: center;
+        font: 13px var(--mono);
+      }
+
+      /* ---- Two looks for the same rule: one look for things you read, another for things you click.
+         ?look=rounded: clickable tiles are soft rounded panels with a ›; frames with lit corners are
+         for reading. ?look=reticle: lit corners mean "you can aim at this", on everything clickable,
+         and they close in on hover like a sight locking on; reading panels are quiet hairlines with
+         logbook headings; what's picked glows like a star; a › marks what opens, and ✦ is kept for things in your sky. ---- */
+
+      /* Rounded */
+      body.look-rounded .tile {
+        border-radius: 12px;
+        transition: translate 250ms var(--ease);
+      }
+      body.look-rounded .tile::before {
+        border-color: rgb(185 204 255 / 0.2);
+        background: rgb(16 22 42 / 0.82);
+      }
+      body.look-rounded .tile:hover {
+        translate: 0 -1px;
+      }
+      body.look-rounded .tile:hover::before {
+        border-color: rgb(185 204 255 / 0.4);
+        background: rgb(24 32 60 / 0.9);
+      }
+      body.look-rounded .tile::after {
+        content: '›';
+        position: absolute;
+        top: 8px;
+        right: 12px;
+        color: var(--act);
+        font-size: 18px;
+        line-height: 1;
+      }
+
+      /* Reticle */
+      @property --tl {
+        syntax: '<length>';
+        inherits: true;
+        initial-value: 5px;
+      }
+      @property --tc {
+        syntax: '<color>';
+        inherits: true;
+        initial-value: #b9ccff;
+      }
+      body.look-reticle :is(.btn, .more, .go, .round, .which, .picker > button, .chip, .named button, .explore) {
+        --tc: rgb(185 204 255 / 0.75);
+        --tl: 5px;
+        border: 1px solid rgb(185 204 255 / 0.14);
+        border-radius: 3px;
+        background:
+          linear-gradient(var(--tc), var(--tc)) top left / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) top left / 1px var(--tl) no-repeat,
+          linear-gradient(var(--tc), var(--tc)) top right / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) top right / 1px var(--tl) no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom left / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom left / 1px var(--tl) no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom right / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom right / 1px var(--tl) no-repeat,
+          var(--bg, rgb(8 11 22 / 0.6));
+        background-origin: border-box;
+        transition:
+          --tl 350ms var(--ease),
+          --tc 350ms,
+          border-color 350ms;
+      }
+      body.look-reticle :is(.btn, .more, .go, .round, .which, .picker > button, .chip, .named button, .explore):hover {
+        --tl: 10px;
+        --tc: #eef3ff;
+        --bg: rgb(20 28 52 / 0.85);
+        border-color: rgb(185 204 255 / 0.28);
+      }
+      body.look-reticle :is(.named button, .explore) {
+        padding: 3px 9px;
+      }
+      body.look-reticle .round {
+        border-radius: 3px;
+      }
+      body.look-reticle .btn.primary {
+        --bg: rgb(185 204 255 / 0.1);
+      }
+      body.look-reticle .btn.danger {
+        --tc: rgb(255 179 168 / 0.8);
+      }
+      body.look-reticle .go {
+        --tc: var(--pick);
+        --bg: color-mix(in srgb, var(--pick) 9%, rgb(8 11 22 / 0.6));
+        border-color: color-mix(in srgb, var(--pick) 35%, transparent);
+        box-shadow: none;
+      }
+      body.look-reticle .go:hover {
+        --tc: var(--pick);
+        --bg: color-mix(in srgb, var(--pick) 16%, rgb(8 11 22 / 0.6));
+      }
+      /* A picked chip: its corners in the profile's color, and its star lit. */
+      body.look-reticle .chip {
+        --tc: rgb(185 204 255 / 0.4);
+      }
+      body.look-reticle .chip[aria-pressed='true'] {
+        --tc: var(--c);
+        --bg: color-mix(in srgb, var(--c) 9%, rgb(8 11 22 / 0.8));
+        border-color: color-mix(in srgb, var(--c) 30%, transparent);
+      }
+      body.look-reticle .chip[aria-pressed='true'] .dot {
+        box-shadow:
+          0 0 4px 1px var(--c),
+          0 0 12px 3px color-mix(in srgb, var(--c) 45%, transparent);
+      }
+      body.look-reticle .chip.add {
+        border-style: solid;
+      }
+      /* What opens has a caret, which leans forward as the corners close in. */
+      body.look-reticle .more .i {
+        transition: translate 350ms var(--ease);
+      }
+      body.look-reticle .more:hover .i {
+        translate: 2px 0;
+      }
+
+      /* Tiles keep their lit corners, which close in on hover. */
+      body.look-reticle .tile {
+        --tc: rgb(220 228 255 / 0.6);
+        --tl: 9px;
+        transition:
+          --tl 350ms var(--ease),
+          --tc 350ms;
+      }
+      body.look-reticle .tile::before {
+        background:
+          linear-gradient(var(--tc), var(--tc)) top left / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) top left / 1px var(--tl) no-repeat,
+          linear-gradient(var(--tc), var(--tc)) top right / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) top right / 1px var(--tl) no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom left / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom left / 1px var(--tl) no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom right / var(--tl) 1px no-repeat,
+          linear-gradient(var(--tc), var(--tc)) bottom right / 1px var(--tl) no-repeat,
+          rgb(8 11 22 / 0.8);
+      }
+      body.look-reticle .tile:hover {
+        --tl: 16px;
+        --tc: #eef3ff;
+      }
+      body.look-reticle .tile::after {
+        content: '›';
+        position: absolute;
+        top: 7px;
+        right: 12px;
+        color: var(--act);
+        font-size: 19px;
+        font-weight: 300;
+        line-height: 1;
+        opacity: 0.75;
+        transition:
+          opacity 300ms,
+          translate 350ms var(--ease);
+      }
+      body.look-reticle .tile:hover::after {
+        opacity: 1;
+        translate: 2px 0;
+      }
+      /* ✦ is kept for things in your sky: the week's constellation and its rare events. */
+      .sky-mark {
+        color: var(--glint);
+        text-shadow: 0 0 6px rgb(220 228 255 / 0.6);
+      }
+
+      /* Reading panels: a quiet hairline, no corners, with headings like a logbook's. */
+      body.look-reticle :is(.quick, .pick, .satellite)::before {
+        border-color: rgb(220 228 255 / 0.09);
+        border-radius: 8px;
+        background: rgb(8 11 22 / 0.72);
+      }
+      body.look-reticle .focus-head .label {
+        font:
+          italic 400 17px Georgia,
+          'Iowan Old Style',
+          serif;
+        letter-spacing: 0.01em;
+      }
+      body.look-reticle .focus-head .label .i {
+        display: none;
+      }
+
+      /* The page you're on: a soft light under it, with a star at its foot. */
+      body.look-reticle nav.pages {
+        border-radius: 4px;
+      }
+      body.look-reticle nav.pages .lit {
+        border: 0;
+        border-radius: 4px;
+        background: radial-gradient(ellipse 60% 90% at 50% 100%, rgb(245 200 107 / 0.2), transparent 75%);
+        box-shadow: none;
+      }
+      body.look-reticle nav.pages .lit::after {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        left: 50%;
+        width: 4px;
+        height: 4px;
+        margin-left: -2px;
+        border-radius: 50%;
+        background: #ffe6ad;
+        box-shadow:
+          0 0 4px 1px var(--glow),
+          0 0 10px 2px rgb(245 200 107 / 0.5);
+      }
+      body.look-reticle nav.pages button {
+        border-radius: 3px;
+      }
+
+      /* A picked option: starlight text with a star beside it. */
+      body.look-reticle .seg {
+        border-radius: 3px;
+      }
+      body.look-reticle .seg button {
+        border-radius: 2px;
+      }
+      body.look-reticle .seg button[aria-checked='true'] {
+        background: rgb(245 200 107 / 0.06);
+        box-shadow: none;
+      }
+      body.look-reticle .seg button[aria-checked='true']::before {
+        content: '';
+        display: inline-block;
+        width: 4px;
+        height: 4px;
+        margin: 0 7px 2px 0;
+        border-radius: 50%;
+        background: #ffe6ad;
+        box-shadow: 0 0 5px 1px var(--glow);
+        vertical-align: middle;
+      }
+      body.look-reticle :is(.stepper, .text) {
+        border-radius: 4px;
+      }
+      body.look-reticle .picks button[aria-checked='true'] {
+        box-shadow:
+          0 0 0 2px #0b0f1e,
+          0 0 0 3px var(--s),
+          0 0 14px 3px var(--s);
+      }
+
+      /* Sheets open like a page of a star chart, with lit corners at the top. */
+      body.look-reticle .sheet {
+        border-radius: 6px 6px 0 0;
+        background:
+          linear-gradient(rgb(220 228 255 / 0.03) 1px, transparent 1px) 0 0 / 28px 28px,
+          linear-gradient(90deg, rgb(220 228 255 / 0.03) 1px, transparent 1px) 0 0 / 28px 28px,
+          rgb(11 15 30 / 0.98);
+      }
+      body.look-reticle .sheet::before {
+        content: '';
+        position: absolute;
+        inset: -1px 0 auto;
+        height: 12px;
+        pointer-events: none;
+        background:
+          linear-gradient(var(--tick-bright), var(--tick-bright)) top left / 12px 1px no-repeat,
+          linear-gradient(var(--tick-bright), var(--tick-bright)) top left / 1px 12px no-repeat,
+          linear-gradient(var(--tick-bright), var(--tick-bright)) top right / 12px 1px no-repeat,
+          linear-gradient(var(--tick-bright), var(--tick-bright)) top right / 1px 12px no-repeat;
+      }
+      body.look-reticle .sheet header h3 {
+        font:
+          italic 400 18px Georgia,
+          'Iowan Old Style',
+          serif;
+      }
+      body.look-reticle .about {
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body class="on-sky">
+    <canvas id="sky"></canvas>
+    <div id="veil"></div>
+    <main>
+      <div class="top">
+        <span class="wordmark">seiza<small>せいざ</small></span>
+        <span class="mono">Stars <b>041</b> · Stardust <b>3,920</b></span>
+      </div>
+      <nav class="pages" aria-label="Pages"><span class="lit" aria-hidden="true"></span></nav>
+      <div class="page" id="page"></div>
+    </main>
+    <div id="sheet"></div>
+
+    <script src="../ui-redesign/sky.js"></script>
+    <script src="shared.js"></script>
+    <script>
+      const S = window.Seiza;
+      const params = new URLSearchParams(location.search);
+      // ?start= picks a Start-a-session layout (cards, shelf, pick or keys), ?count=6 adds profiles.
+      const startLayout = params.get('start') || 'pick';
+      // ?look= picks rounded or reticle, the two ways of telling clickable from not.
+      document.body.classList.add(`look-${params.get('look') === 'rounded' ? 'rounded' : 'reticle'}`);
+      const profiles =
+        params.get('count') === '6'
+          ? [
+              ...S.profiles,
+              { id: 'reading', name: 'Reading', color: '#9fe3c9', length: '30 min', sites: 4, stars: 4 },
+              { id: 'admin', name: 'Admin & email', color: '#ff9fb3', length: '25 min', sites: 5, stars: 9 },
+              { id: 'study', name: 'Study', color: '#8fd3ff', length: '1 h', sites: 7, stars: 2 },
+            ]
+          : S.profiles;
+      // The chip's timer, short: "45m", "1h", or ∞ for none.
+      const shortTime = (p) => (p.length === 'No timer' ? '∞' : p.length.replace(' min', 'm').replace(' h', 'h'));
+      // Start remembers the profile used last (here, the last one picked).
+      let remembered = null;
+      try {
+        remembered = localStorage.getItem('seiza-prototype-pick');
+      } catch {}
+      const levelColor = { allowed: '#7c84a3', tamed: '#9fe3c9', redirected: '#f5c86b', restricted: '#ff9f9f' };
+      const state = {
+        screen: 'sky',
+        profile: 'writing',
+        picked: profiles.some((p) => p.id === remembered) ? remembered : 'writing',
+        sheet: null,
+        menu: null,
+        expanded: 'Reddit',
+        levels: {},
+        choices: {},
+      };
+      S.sites.forEach((site) => (state.levels[site.name] = site.level));
+      const pages = [
+        ['sky', 'Sky', 'sky'],
+        ['week', 'Week', 'week'],
+        ['profiles', 'Profiles', 'profiles'],
+        ['settings', 'Settings', 'settings'],
+      ];
+
+      const sw = (on, label = '') =>
+        `<button class="switch" role="switch" aria-checked="${on}" aria-label="${label}" data-switch></button>`;
+      const about = (text) => `<p class="about">${icon('help')}<span>${text}</span></p>`;
+      const step = (value) => `<div class="stepper"><button>−</button><span>${value}</span><button>+</button></div>`;
+      const field = (...parts) => `<div class="field">${parts.join('')}</div>`;
+      const help = (text) => `<p class="help">${text}</p>`;
+      // A segmented choice whose help line changes with the pick.
+      function seg(key, options, fallback) {
+        const picked = state.choices[key] ?? fallback;
+        const chosen = options.find((o) => o.id === picked);
+        return `<div class="seg" role="radiogroup">${options
+          .map(
+            (o) =>
+              `<button role="radio" aria-checked="${o.id === picked}" data-choice="${key}:${o.id}">${o.label}</button>`,
+          )
+          .join('')}</div>${chosen.help ? help(chosen.help) : ''}`;
+      }
+
+      // ---- Sky ----------------------------------------------------------------------------------
+      const dot = (p) => `<span class="dot" style="--c:${p.color}"></span>`;
+      function starts() {
+        if (startLayout === 'cards')
+          return `<div class="starts-cards">${profiles
+            .map(
+              (p) => `<div class="card start-card"><b>${dot(p)}${p.name}</b><span class="time">${p.length}</span>
+                <button class="btn primary">${icon('play')}Start</button></div>`,
+            )
+            .join('')}</div>`;
+        if (startLayout === 'shelf')
+          return `<div class="shelf">${profiles
+            .map(
+              (p) => `<div class="card start-card"><b>${dot(p)}${p.name}</b><span class="time">${p.length}</span>
+                <button class="btn primary">${icon('play')}Start</button></div>`,
+            )
+            .join('')}</div>
+            ${profiles.length > 3 ? `<div class="shelf-dots">${profiles.map((_, i) => `<i class="${i < 3 ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
+        if (startLayout === 'keys')
+          return `<div class="keys">${profiles
+            .map(
+              (p) =>
+                `<button class="card" title="Start ${p.name}">${dot(p)}<b>${p.name}</b><span class="time">${p.length.replace(' min', 'm')}</span>${icon('play')}</button>`,
+            )
+            .join('')}</div>`;
+        const p = profiles.find((x) => x.id === state.picked) ?? profiles[0];
+        return `<div class="card pick">
+            <div class="chips" role="radiogroup" aria-label="Profile to start">${profiles
+              .map(
+                (x) =>
+                  `<button class="chip" role="radio" style="--c:${x.color}" aria-pressed="${x.id === p.id}" aria-checked="${x.id === p.id}" data-pick="${x.id}">${dot(x)}${x.name}<span class="chip-time${x.length === 'No timer' ? ' forever" title="No timer' : ''}">${shortTime(x)}</span></button>`,
+              )
+              .join('')}</div>
+            <button class="go" style="--pick:${p.color}"><span>${icon('play')}Start <b class="swap">${p.name}</b></span><span class="time swap">${p.length}</span></button>
+          </div>`;
+      }
+
+      function sky() {
+        return `
+          <div class="today">
+            <h2>${S.today.date}</h2>
+            <q>${S.today.quote}</q>
+            <p class="mono">— ${S.today.by} · Today <b>0m</b></p>
+          </div>
+          <div class="spacer"></div>
+          <div class="start-head"><span class="mono">Start a session</span></div>
+          ${starts()}
+          <div class="card satellite">${icon('sat')}Park a thought for later<button class="btn">Launch</button></div>
+          <button class="explore">${icon('sky')}Explore the sky</button>`;
+      }
+
+      // ---- Profiles ------------------------------------------------------------------------------
+      // The length ruler, like the app's LengthDial: a tape under a fixed marker, two hours across.
+      // Drag it, click a spot to glide there, or use the arrows; it snaps to 5 minutes.
+      const dialSpan = 120;
+      const dialMax = 360;
+      const snap = (m) => Math.min(dialMax, Math.max(0, Math.round(m / 5) * 5));
+      const lengthText = (m) =>
+        m === 0 ? 'No timer' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+      const labelText = (m) => (m < 60 ? String(m) : m % 60 ? `${Math.floor(m / 60)}h${m % 60}` : `${m / 60}h`);
+      const lengths = Object.fromEntries(
+        profiles.map((p) => [
+          p.id,
+          p.length === 'No timer' ? 0 : p.length.endsWith(' h') ? parseFloat(p.length) * 60 : parseInt(p.length),
+        ]),
+      );
+      const dialHtml = (m) => `
+        <div class="dial" role="slider" tabindex="0" aria-label="Timer length" aria-valuemin="0" aria-valuemax="${dialMax}" aria-valuenow="${m}" aria-valuetext="${lengthText(m)}">
+          <div class="tape" style="--at:${m}">${Array.from({ length: dialMax / 30 + 1 }, (_, i) => i * 30)
+            .map(
+              (at) =>
+                `<span class="mono${Math.abs(at - m) < 15 ? ' near' : ''}" data-at="${at}" style="left:${(at / dialMax) * 100}%">${labelText(at)}</span>`,
+            )
+            .join('')}</div>
+          <span class="marker"></span>
+        </div>`;
+      function showLength(m, settle = true) {
+        const dial = document.querySelector('.dial');
+        if (!dial) return;
+        dial.querySelector('.tape').style.setProperty('--at', m);
+        dial
+          .querySelectorAll('.tape span')
+          .forEach((label) => label.classList.toggle('near', Math.abs(label.dataset.at - m) < 15));
+        dial.setAttribute('aria-valuenow', m);
+        dial.setAttribute('aria-valuetext', lengthText(m));
+        document.querySelector('.length-value').textContent = lengthText(m);
+        if (settle) lengths[state.profile] = m;
+      }
+      let grab;
+      document.addEventListener('pointerdown', (event) => {
+        const dial = event.target.closest('.dial');
+        if (!dial || event.button !== 0) return;
+        dial.setPointerCapture(event.pointerId);
+        grab = { dial, x: event.clientX, from: lengths[state.profile], moved: false, at: lengths[state.profile] };
+      });
+      document.addEventListener('pointermove', (event) => {
+        if (!grab) return;
+        const by = event.clientX - grab.x;
+        if (!grab.moved && Math.abs(by) < 4) return;
+        grab.moved = true;
+        grab.dial.classList.add('dragging');
+        // Dragging the tape left brings later minutes under the marker.
+        grab.at = snap(grab.from - by / (grab.dial.clientWidth / dialSpan));
+        showLength(grab.at, false);
+      });
+      document.addEventListener('pointerup', (event) => {
+        if (!grab) return;
+        const { dial } = grab;
+        dial.classList.remove('dragging');
+        if (grab.moved) showLength(grab.at);
+        else {
+          // A click picks the spot that was clicked.
+          const box = dial.getBoundingClientRect();
+          showLength(snap(grab.from + (event.clientX - box.left - box.width / 2) / (box.width / dialSpan)));
+        }
+        grab = undefined;
+      });
+      document.addEventListener('keydown', (event) => {
+        if (!event.target.closest?.('.dial')) return;
+        const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -30, PageUp: 30 }[event.key];
+        if (!by) return;
+        event.preventDefault();
+        showLength(snap(lengths[state.profile] + by));
+      });
+
+      const starColors = ['#f5c86b', '#cfe0ff', '#b9a7f5', '#9fe3c9', '#ff9fb3', '#8fd3ff'];
+      const deeper = [
+        { id: 'timer', label: 'Timer', icon: 'clock', value: 'Silent when done · a short wait to end early' },
+        ...S.panels.filter((t) => ['apps', 'sites', 'redirect', 'plan'].includes(t.id)),
+        { id: 'manage', label: 'Manage', icon: 'profiles', value: 'Order, duplicate, delete' },
+      ];
+
+      function profilesPage() {
+        const p = profiles.find((x) => x.id === state.profile);
+        const m = lengths[p.id];
+        return `
+          <div class="chips" role="group" aria-label="Profile to change">
+            ${profiles
+              .map(
+                (x) =>
+                  `<button class="chip" style="--c:${x.color}" aria-pressed="${x.id === state.profile}" data-profile="${x.id}">${dot(x)}<span class="chip-name">${x.name}</span></button>`,
+              )
+              .join('')}
+            <button class="chip add">${icon('plus')}New</button>
+          </div>
+          <div class="card quick" style="--c:${p.color}">
+            <div class="qrow">
+              <label for="profile-name">Name</label>
+              <input id="profile-name" class="text" value="${p.name}" maxlength="40" data-name />
+            </div>
+            <div class="qrow">
+              <span>Star color</span>
+              <span class="swatches picks" role="radiogroup" aria-label="Star color">${starColors
+                .map(
+                  (c) =>
+                    `<button role="radio" aria-checked="${c === p.color}" aria-label="${c}" style="--s:${c}" data-color="${c}"></button>`,
+                )
+                .join('')}</span>
+            </div>
+            <div class="qrow">
+              <span>Length</span>
+              <div class="stepper"><button data-nudge="-5" aria-label="5 minutes shorter">−</button><span class="length-value">${lengthText(m)}</span><button data-nudge="5" aria-label="5 minutes longer">+</button></div>
+            </div>
+            ${dialHtml(m)}
+            <p class="help">Drag the ruler or click a spot on it. 0 for no timer; either way, a session runs until you end it.</p>
+            <p class="mono stars-line"><b>${String(p.stars).padStart(2, '0')}</b> stars · Sessions start from the Sky</p>
+          </div>
+          <p class="mono section-label">More for ${p.name}</p>
+          <div class="tiles">
+            ${deeper
+              .map(
+                (t) =>
+                  `<button class="card tile" data-sheet="${t.id}"><span class="label">${icon(t.icon)}${t.label}</span><span class="value">${t.value}</span></button>`,
+              )
+              .join('')}
+          </div>
+          <p class="mono section-label">Every profile</p>
+          <div class="tiles">
+            <button class="card tile wide" data-sheet="none"><span class="label">${icon('moon')}No session</span><span class="value">How sites look between sessions · Reddit tamed</span></button>
+          </div>`;
+      }
+
+      // ---- Settings ------------------------------------------------------------------------------
+      const settingTiles = [
+        ['pass', 'Sessions', '2 passes a week · ending when away off'],
+        ['sat', 'Satellites', 'Hotkey not set'],
+        ['globe', 'Browsers', 'None linked yet'],
+        ['sky', 'Sky', 'Battery saver off · Starlight glow'],
+        ['quote', 'Your quotes', 'None yet'],
+        ['sync', 'Sync', 'Off'],
+        ['box', 'Backup', 'Save or load a copy'],
+        ['update', 'Updates', 'Up to date · 0.2.3'],
+      ];
+      function settingsPage() {
+        return `
+          <div class="tiles">
+            ${settingTiles
+              .map(
+                ([ic, name, value]) =>
+                  `<button class="card tile" data-sheet="setting:${name}"><span class="label">${icon(ic)}${name}</span><span class="value">${value}</span></button>`,
+              )
+              .join('')}
+          </div>
+          <p class="mono section-label">Help</p>
+          <div class="tiles">
+            <button class="card tile wide"><span class="label">${icon('help')}Take the tour again</span><span class="value">A quick look around Seiza, a step at a time</span></button>
+          </div>`;
+      }
+
+      // ---- Sheets: each one says what it's for, then every setting with what it does ------------
+      function sitesSheet(owner) {
+        return `
+          ${about(`What happens to each site in your browser while ${owner} runs, through Seiza's extension. Pick a level from a site's menu; each choice says what it does. Open a site for the parts of it to hide and a time limit on each visit.`)}
+          ${S.sites
+            .map((site) => {
+              const level = state.levels[site.name];
+              const label = S.levels.find((l) => l.id === level).label;
+              return `<div class="site">
+                <button class="name" data-expand="${site.name}">${icon(state.expanded === site.name ? 'down' : 'chev')}<span>${site.name}${site.pages ? '<span class="sub">+ 1 page rule</span>' : ''}</span></button>
+                <div class="picker">
+                  <button aria-haspopup="menu" style="--l:${levelColor[level]}" data-menu="${site.name}"><span>${label}</span>${icon('down')}</button>
+                  ${
+                    state.menu === site.name
+                      ? `<div class="menu" role="menu">${S.levels
+                          .map(
+                            (l) =>
+                              `<button role="menuitemradio" aria-checked="${l.id === level}" data-level="${site.name}:${l.id}">${l.label}<small>${l.help}</small></button>`,
+                          )
+                          .join('')}</div>`
+                      : ''
+                  }
+                </div>
+                ${
+                  state.expanded === site.name
+                    ? `<div class="toggles">
+                        ${level === 'tamed' ? site.toggles.map((t, i) => `<div class="line">${t}${sw(i < 2, t)}</div>`).join('') : help('These show while the site is Tamed.')}
+                        <div class="line">Time limit per visit${step('10 min')}</div>
+                        ${help('Each visit gets 10 minutes, then its tab locks. Leave and come back for another visit.')}
+                       </div>`
+                    : ''
+                }
+              </div>`;
+            })
+            .join('')}
+          <div class="site"><span>Every other site</span><div class="picker"><button style="--l:${levelColor.allowed}"><span>Allowed</span>${icon('down')}</button></div></div>
+          <div class="field" style="border:0;padding-top:14px">
+            <input class="text" placeholder="Add a site, like example.com" aria-label="Add a site" />
+            ${help('Added sites start out Redirected. The browser asks once to let Seiza reach each one. To hide part of a page, open the site and choose Hide parts of this page in the extension.')}
+          </div>`;
+      }
+
+      function sheetBody(id, owner) {
+        switch (id) {
+          case 'timer':
+            return [
+              'Timer',
+              about(
+                `What happens when a ${owner} session's timer is done, and how hard it is to end one early. The length is on the profile page, above.`,
+              ) +
+                field(
+                  `<div class="line">When it's done</div>`,
+                  seg(
+                    'end',
+                    [
+                      { id: 'silent', label: 'Nothing', help: 'Nothing happens when the timer is done.' },
+                      { id: 'quiet', label: 'Quiet note', help: 'A quiet notification when the timer is done.' },
+                      { id: 'sound', label: 'Sound', help: 'A notification and a sound when the timer is done.' },
+                    ],
+                    'silent',
+                  ),
+                ) +
+                field(
+                  `<div class="line">Ending early</div>`,
+                  seg(
+                    'strict',
+                    [
+                      {
+                        id: 'gentle',
+                        label: 'Gentle',
+                        help: 'Ending before the timer is done just asks you to wait a moment.',
+                      },
+                      {
+                        id: 'medium',
+                        label: 'Medium',
+                        help: 'Ending before the timer is done means typing out some random text first.',
+                      },
+                      {
+                        id: 'hard',
+                        label: 'Hard',
+                        help: "The session can't end before the timer is done without an emergency pass (in Settings › Sessions).",
+                      },
+                    ],
+                    'gentle',
+                  ),
+                  help('Once the timer is done, any session ends with one click.'),
+                ) +
+                field(
+                  `<div class="line">Show time since done${sw(false, 'Show time since done')}</div>`,
+                  help('Shows "Done · 37 min ago" instead of just "Done", so you can see how long extra you worked.'),
+                ) +
+                field(
+                  `<div class="line">Ask for a goal${sw(false, 'Ask for a goal')}</div>`,
+                  help(
+                    'Starting a session from the Sky asks for one line on what you\'ll get done, which you can skip. Afterwards, the Sky asks "Did you do it?", and Your week counts how it went.',
+                  ),
+                ),
+            ];
+          case 'apps':
+            return [
+              'Apps',
+              about(`Apps to put out of the way while ${owner} runs. They come back when the session ends.`) +
+                `<div class="list">
+                  <div><span>Slack</span><div class="seg" style="width:150px"><button role="radio">Close</button><button role="radio" aria-checked="true">Hide</button></div></div>
+                  <div><span>Messages</span><div class="seg" style="width:150px"><button role="radio" aria-checked="true">Close</button><button role="radio">Hide</button></div></div>
+                </div>` +
+                field(
+                  `<div class="row-btns" style="margin-top:12px"><button class="btn">${icon('plus')}Add an app</button></div>`,
+                  help('Hide keeps an app running with its windows out of sight. Close quits it.'),
+                ),
+            ];
+          case 'sites':
+            return ['Sites', sitesSheet(owner)];
+          case 'redirect':
+            return [
+              'Redirect',
+              about(
+                `When ${owner} redirects a site, you land on a Seiza page first. Once its wait is up you can go on to the site with a short pass. The wait keeps counting if you leave the page to work.`,
+              ) +
+                field(
+                  `<div class="line">Wait before going on</div>`,
+                  seg(
+                    'wait',
+                    [
+                      {
+                        id: 'fixed',
+                        label: 'The same every time',
+                        help: 'The page says "Focus for 30 sec first". A few seconds works too, for a short pause.',
+                      },
+                      {
+                        id: 'escalating',
+                        label: 'Longer each try',
+                        help: 'Starts short and grows with every visit to the same site today.',
+                      },
+                    ],
+                    'fixed',
+                  ),
+                  `<div class="line sub">Wait${step('30 sec')}</div>`,
+                ) +
+                field(
+                  `<div class="line">Ask for a reason to go on${sw(false, 'Ask for a reason')}</div>`,
+                  help("The page asks what you came for, and you can't go on until you answer."),
+                ) +
+                field(
+                  `<div class="line">Pass length${step('5 min')}</div>`,
+                  help('How long the site stays open after you go on to it. Other redirected sites stay redirected.'),
+                ) +
+                field(
+                  `<div class="line">When a pass runs out</div>`,
+                  seg(
+                    'expiry',
+                    [
+                      {
+                        id: 'pause',
+                        label: 'Pause the tab',
+                        help: 'A cover goes over the tab until you choose to keep going or close it.',
+                      },
+                      { id: 'redirect', label: 'Send it back', help: 'The tab goes back to the redirect page.' },
+                      {
+                        id: 'nothing',
+                        label: 'Leave it',
+                        help: 'The tab stays open; new visits are redirected again.',
+                      },
+                    ],
+                    'pause',
+                  ),
+                ) +
+                field(
+                  `<div class="line">Your links</div>`,
+                  help(
+                    "Places you'd rather be, like the draft you're meant to be writing. They show up as buttons on the redirect page.",
+                  ),
+                  `<div class="list"><div><span>Novel draft<small>docs.google.com/document/d/…</small></span><button class="btn" style="padding:3px 10px">Remove</button></div></div>`,
+                  `<div class="row-btns"><input class="text" placeholder="docs.google.com/…" aria-label="Link address" style="flex:1" /><button class="btn">${icon('plus')}Add</button></div>`,
+                ),
+            ];
+          case 'plan':
+            return [
+              'Plan',
+              about(
+                "Decide now what you'll do when the urge comes. The redirect page shows your plan each time you reach for a redirected site.",
+              ) +
+                field(
+                  `<textarea class="text" rows="3" aria-label="If-then plan">If I open Reddit, I write one line of the draft first.</textarea>`,
+                ) +
+                help(
+                  'Try "When this happens, I\'ll do that." Planning it ahead of time is one of the best-tested ways to change a habit.',
+                ),
+            ];
+          case 'manage':
+            return [
+              'Manage',
+              about(
+                `Where ${owner} sits in your list, and copying or deleting it. Its name, star color and length are on the profile page, above.`,
+              ) +
+                field(
+                  `<div class="line">Order<div class="row-btns"><button class="btn">Move up</button><button class="btn">Move down</button></div></div>`,
+                  help('The order profiles show in, here and on the Sky.'),
+                ) +
+                field(
+                  `<div class="row-btns"><button class="btn">Duplicate ${owner}</button></div>`,
+                  help('Makes a copy to change, with all the same settings.'),
+                ) +
+                field(
+                  `<div class="row-btns"><button class="btn danger">Delete ${owner}…</button></div>`,
+                  help("Asks first. Its stars stay in your sky. The profile that's running can't be deleted."),
+                ) +
+                field(
+                  `<div class="row-btns"><button class="btn">Reset starter profiles…</button></div>`,
+                  help('Puts Writing, Deep Work and Wind Down back the way they shipped. Your own profiles are kept.'),
+                ),
+            ];
+          case 'none':
+            return [
+              'No session',
+              about(
+                "How sites look when no session is running, whichever profile you use. Tame a site all the time to keep its feeds hidden every day, or give each visit a time limit. During a session, its profile's settings apply instead.",
+              ) +
+                `<div class="list">
+                  <div><span>Reddit<small>Tamed · 2 min a visit · 1 part hidden</small></span>${sw(true, 'Tame Reddit all the time')}</div>
+                  <div><span>YouTube<small>Left as it is</small></span>${sw(false, 'Tame YouTube all the time')}</div>
+                  <div><span>X<small>Left as it is</small></span>${sw(false, 'Tame X all the time')}</div>
+                </div>` +
+                help('To hide part of a page, open the site and choose Hide parts of this page in the extension.'),
+            ];
+          case 'setting:Sessions':
+            return [
+              'Sessions',
+              about('How every session behaves, whichever profile it uses.') +
+                field(
+                  `<div class="line">Emergency passes per week${step('2')}</div>`,
+                  `<div class="line sub">Left this week<span class="mono"><b>02</b></span></div>`,
+                  help(
+                    "For ending a Hard session before its timer is done. Each one comes back 7 days after it's used. During a Hard session this can only go down.",
+                  ),
+                ) +
+                field(
+                  `<div class="line">End a session when you're away${sw(false, 'End when away')}</div>`,
+                  help(
+                    "For if you tend to forget to end sessions. With no keyboard or mouse for a while, a session ends by itself, and the time away isn't counted.",
+                  ),
+                ),
+            ];
+          case 'setting:Satellites':
+            return [
+              'Satellites',
+              about(
+                "Satellites are thoughts you park for later, so they don't pull you out of what you're doing. They stay in orbit and come back after your next session.",
+              ) +
+                field(
+                  `<div class="line">Satellite box hotkey<button class="btn">Set a hotkey</button></div>`,
+                  help(
+                    "Opens the satellite box from any app. Press Set, then the new keys together. It needs Option, or two of Control, Shift and Command, so it doesn't take a shortcut other apps use. The menu bar can always open the box too.",
+                  ),
+                ),
+            ];
+          case 'setting:Browsers':
+            return [
+              'Browsers',
+              about(
+                "Browsers that have Seiza's extension link to this app by themselves. Sites are tamed, redirected and restricted through it.",
+              ) +
+                field(
+                  `<div class="line">Linked browsers<span class="mono">None yet</span></div>`,
+                  help(
+                    "During a session whose profile tames sites, if a browser runs without the extension, Seiza warns you. You can forget a browser you've stopped using.",
+                  ),
+                ) +
+                field(
+                  `<div class="line">Close browsers without the extension${sw(false, 'Close browsers')}</div>`,
+                  help(
+                    "In a Medium or Hard session, the browser closes a minute after the warning. During a Hard session this can't be turned off.",
+                  ),
+                ) +
+                field(
+                  `<div class="line">Block restricted sites everywhere${sw(false, 'Block restricted sites everywhere')}</div>`,
+                  help(
+                    "During a session, the profile's Restricted sites can't be reached from any browser or app, Safari included. Turning it on installs a small helper, so macOS asks for your password once.",
+                  ),
+                ),
+            ];
+          case 'setting:Sky':
+            return [
+              'Sky',
+              about('How your night sky looks and runs.') +
+                field(
+                  `<div class="line">Battery saver${sw(false, 'Battery saver')}</div>`,
+                  help(
+                    "The stars twinkle 30 times a second instead of 60, so they're a little less smooth. Either way, the sky pauses while this window isn't the one you're using.",
+                  ),
+                ) +
+                field(
+                  `<div class="line">Glow color<span class="swatches">${[
+                    '#dce4ff',
+                    '#f5c86b',
+                    '#9fe3c9',
+                    '#b9a7f5',
+                    '#ff9fb3',
+                  ]
+                    .map((c, i) => `<span class="${i === 0 ? 'on' : i > 1 ? 'locked' : ''}" style="--s:${c}"></span>`)
+                    .join('')}</span></div>`,
+                  help(
+                    "The color of the frames' corners and the lit tabs. More colors unlock as your lifetime focus grows.",
+                  ),
+                ),
+            ];
+          case 'setting:Your quotes':
+            return [
+              'Your quotes',
+              about(
+                "Lines that get you back to work. They're mixed in with Seiza's own for the Sky's quote of the day, and picked more often.",
+              ) +
+                field(help("None yet. Seiza's own quotes take turns until you add some.")) +
+                field(
+                  `<input class="text" placeholder="A line that gets you back to work" aria-label="Quote" />`,
+                  `<div class="row-btns"><input class="text" placeholder="Who said it (optional)" aria-label="Who said it" style="flex:1" /><button class="btn">${icon('plus')}Add</button></div>`,
+                ),
+            ];
+          case 'setting:Sync':
+            return [
+              'Sync',
+              about(
+                'Keeps your profiles, sky and week the same on all your computers. Seiza syncs through a small server you run yourself. Everything is encrypted on this computer first, so the server only sees when and how much.',
+              ) +
+                field(
+                  `<input class="text" placeholder="Your sync server's address" aria-label="Sync server address" />`,
+                ) +
+                field(
+                  `<div class="row-btns"><button class="btn primary">Start a new sync group</button><button class="btn">Join a group</button></div>`,
+                  help('Start a group on your first computer, then join it from the others with a pairing code.'),
+                ),
+            ];
+          case 'setting:Backup':
+            return [
+              'Backup',
+              about(
+                'Everything in one file: your profiles, settings and quotes, and everything your sky and weekly report are made from. Keep it somewhere only you can open.',
+              ) +
+                field(
+                  `<div class="row-btns"><button class="btn">Save a copy…</button><button class="btn">Show in Finder</button></div>`,
+                ) +
+                field(
+                  `<div class="row-btns"><button class="btn">Load from a file…</button></div>`,
+                  help(
+                    "Adds what's in the file to what's here, so nothing here is lost. Profiles in it replace the same ones here.",
+                  ),
+                ),
+            ];
+          case 'setting:Updates':
+            return [
+              'Updates',
+              about('You have Seiza 0.2.3, the newest version.') +
+                field(`<div class="line">Checked today at 9:12<button class="btn">Check now</button></div>`) +
+                field(
+                  `<div class="line">Check for updates automatically${sw(true, 'Check automatically')}</div>`,
+                  help(
+                    "Once a day, Seiza asks GitHub whether there's a new version. That's one request, carrying nothing about you. A new version is offered once on the Sky, then waits here.",
+                  ),
+                ),
+            ];
+        }
+      }
+
+      // ---- Your week -------------------------------------------------------------------------------
+      const week = {
+        title: 'Last week',
+        range: 'Nov 23 – 29',
+        constellation: 'The Quiet Heron',
+        focus: '14h 20m',
+        trend: '↑ 2h 05m',
+        days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        minutes: [170, 190, 100, 215, 125, 40, 20],
+        before: [140, 95, 160, 180, 90, 30, 40],
+        byProfile: [
+          { name: 'Deep Work', color: '#cfe0ff', time: '8h 05m', minutes: 485, sessions: 8 },
+          { name: 'Writing', color: '#f5c86b', time: '4h 50m', minutes: 290, sessions: 6 },
+          { name: 'Wind Down', color: '#b9a7f5', time: '1h 25m', minutes: 85, sessions: 3 },
+        ],
+        trips: 23,
+        hours: [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 2, 1, 2, 4, 5, 3, 1, 0, 1, 1, 1, 0, 0],
+        sites: [
+          ['YouTube', '11 trips · went back 8 times'],
+          ['Reddit', '7 trips · went back 4 times'],
+          ['X', '5 trips · went back 3 times'],
+        ],
+        came: [
+          ['Check the venue reply', 2],
+          ['Look up a word', 1],
+        ],
+        sky: [
+          ['A shooting star', 'Tue'],
+          ['Personal best: your longest session', 'Thu'],
+        ],
+        comets: 3,
+        notes: [
+          '9 of your 10 longest sessions started before noon. Mornings seem to be your deep focus time.',
+          'Most trips to YouTube came between 2 and 4pm.',
+        ],
+      };
+      const peak = week.minutes.indexOf(Math.max(...week.minutes));
+      const most = Math.max(...week.minutes, ...week.before);
+      const totalMinutes = week.byProfile.reduce((sum, p) => sum + p.minutes, 0);
+
+      // The focus line, like the app's: this week in gold with the peak marked, the week before dashed.
+      function focusTrace() {
+        const w = 340;
+        const h = 118;
+        const at = (m, i) => [12 + (i * (w - 24)) / 6, h - 20 - (m / most) * (h - 46)];
+        const line = (list) => list.map((m, i) => at(m, i).join(',')).join(' ');
+        const [px, py] = at(week.minutes[peak], peak);
+        const label = `PEAK · ${week.days[peak].toUpperCase()} · 3H 35M`;
+        return `<svg class="trace" viewBox="0 0 ${w} ${h}" role="img" aria-label="Focus by day">
+          <polyline class="before" points="${line(week.before)}" />
+          <line class="peak-line" x1="${px}" x2="${px}" y1="${py - 6}" y2="12" />
+          <text class="peak" x="${peak > 3 ? px - 6 : px + 6}" y="14" text-anchor="${peak > 3 ? 'end' : 'start'}">${label}</text>
+          <polyline class="this" points="${line(week.minutes)}" />
+          ${week.minutes.map((m, i) => `<circle class="${i === peak ? 'top' : ''}" cx="${at(m, i)[0]}" cy="${at(m, i)[1]}" r="${i === peak ? 3.5 : 2}" />`).join('')}
+          ${week.days.map((d, i) => `<text class="axis" x="${at(0, i)[0]}" y="${h - 2}">${d.toUpperCase()}</text>`).join('')}
+        </svg>`;
+      }
+
+      function weekPage() {
+        return `
+          <nav class="weeknav" aria-label="Weeks">
+            <button class="round" aria-label="Week before">${icon('back')}</button>
+            <button class="which" aria-haspopup="dialog">${week.range}<small>${week.title}${icon('down')}</small></button>
+            <button class="round" aria-label="This week">${icon('chev')}</button>
+          </nav>
+          <p class="named"><span><span class="sky-mark">✦</span> <b>${week.constellation}</b></span><button>Rename</button></p>
+          <section class="card quick" aria-label="Focus">
+            <div class="focus-head"><span class="label">${icon('clock')}Focus</span><span class="big">${week.focus}<small class="trend">${week.trend}</small></span></div>
+            ${focusTrace()}
+            <p class="mono legend">— This week &nbsp; ┄ Week before</p>
+            <div class="stack">${week.byProfile.map((p) => `<i style="--c:${p.color};flex:${p.minutes}"></i>`).join('')}</div>
+            <div class="split">${week.byProfile
+              .map(
+                (p) =>
+                  `<div><span>${dot(p)}${p.name}</span><span class="mono"><b>${p.time}</b> · ${p.sessions} sessions</span></div>`,
+              )
+              .join('')}</div>
+            <p class="help">Longest streak: 7 days.</p>
+          </section>
+          <section class="card quick part" aria-label="Sessions">
+            <div class="focus-head"><span class="label">${icon('pass')}Sessions</span><span class="big">17</span></div>
+            <p class="line-note">Longest 1h 35m · 1h 10m past the timer · ended early twice</p>
+            <p class="line-note">Goals: <b>9 of 12</b> done</p>
+          </section>
+          <section class="card quick part" aria-label="Distractions">
+            <div class="focus-head"><span class="label">${icon('globe')}Distractions</span><span class="big">${week.trips}<small>trips</small><small class="trend">6 fewer</small></span></div>
+            <p class="line-note">You went back to focus <b>15 of 23</b> times. Most trips were to YouTube.</p>
+            <button class="more" data-sheet="week:trips">See trips by time and site${icon('chev')}</button>
+          </section>
+          <section class="card quick part" aria-label="Satellites">
+            <div class="focus-head"><span class="label">${icon('sat')}Satellites</span><span class="big">12<small>launched</small></span></div>
+            <p class="line-note">7 done · 3 on your task list · 1 still in orbit · 1 deleted</p>
+          </section>
+          <section class="card quick part" aria-label="In the sky">
+            <div class="focus-head"><span class="label">${icon('star')}In the sky</span></div>
+            <div class="split">${week.sky.map(([w, d]) => `<div><span><span class="sky-mark">✦</span> ${w}</span><span class="mono">${d}</span></div>`).join('')}</div>
+            <p class="line-note">${week.comets} comets for going back to focus</p>
+          </section>
+          <section class="card quick part" aria-label="Notes">
+            <div class="focus-head"><span class="label">${icon('help')}Notes</span></div>
+            ${week.notes.map((n) => `<p class="note-text">${n}</p>`).join('')}
+            <button class="more" data-sheet="week:plan">Write an if-then plan for Deep Work${icon('chev')}</button>
+          </section>`;
+      }
+
+      function weekSheet(id) {
+        switch (id) {
+          case 'week:trips':
+            return [
+              'Distractions',
+              about(
+                'Trips are times you reached for a redirected site during a session. Going back to focus means you left the redirect page instead of going on.',
+              ) +
+                field(
+                  `<div class="line">${week.trips} trips<span class="mono trend" style="color:#9fe3c9">6 fewer than the week before</span></div>`,
+                  help('You went back to focus 15 of 23 times.'),
+                ) +
+                field(
+                  `<div class="line">By time of day</div>`,
+                  `<div class="hours">${week.hours.map((h) => `<i style="height:${(h / 5) * 100}%"></i>`).join('')}</div>`,
+                  `<div class="hour-names mono"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>12am</span></div>`,
+                ) +
+                field(
+                  `<div class="line">By site</div>`,
+                  `<div class="list">${week.sites.map(([n, l]) => `<div><span>${n}</span><span class="mono">${l}</span></div>`).join('')}</div>`,
+                ) +
+                field(
+                  `<div class="line">What you came for</div>`,
+                  `<div class="list">${week.came.map(([t, n]) => `<div><span>${t}</span><span class="mono">${n > 1 ? '×' + n : ''}</span></div>`).join('')}</div>`,
+                  help('From the redirect page, when Ask for a reason is on.'),
+                ),
+            ];
+          case 'week:plan':
+            return [
+              'If-then plan',
+              about(
+                "Most trips to YouTube this week came during Deep Work sessions, so here's a plan to start from. Decide now what you'll do when the urge comes, and the redirect page shows it to you each time you reach for a redirected site.",
+              ) +
+                field(
+                  `<div class="line">A plan for Deep Work</div>`,
+                  `<textarea class="text" rows="3" aria-label="If-then plan">When I'm tired and want YouTube, I'll take five minutes away from the screen.</textarea>`,
+                  help(
+                    'Planning "when this happens, I\'ll do that" ahead of time is one of the best-tested ways to change a habit. You can change it later in Profiles › Deep Work › Plan.',
+                  ),
+                  `<div class="row-btns"><button class="btn primary" data-close>Save as Deep Work's plan</button></div>`,
+                ),
+            ];
+        }
+      }
+
+      // ---- Drawing --------------------------------------------------------------------------------
+      const nav = document.querySelector('nav.pages');
+      nav.insertAdjacentHTML(
+        'beforeend',
+        pages.map(([id, label, ic]) => `<button data-screen="${id}">${icon(ic)}${label}</button>`).join(''),
+      );
+      const lit = nav.querySelector('.lit');
+
+      function placeNav(animate) {
+        const buttons = [...nav.querySelectorAll('button')];
+        buttons.forEach((b) => {
+          const here = b.dataset.screen === state.screen;
+          b.setAttribute('aria-current', here ? 'page' : 'false');
+        });
+        const here = buttons.find((b) => b.dataset.screen === state.screen);
+        if (!animate) lit.style.transition = 'none';
+        lit.style.width = `${here.offsetWidth}px`;
+        lit.style.translate = `${here.offsetLeft}px 0`;
+        if (!animate) requestAnimationFrame(() => (lit.style.transition = ''));
+      }
+
+      function render(animate = false) {
+        document.body.classList.toggle('on-sky', state.screen === 'sky');
+        document.body.classList.toggle('on-week', state.screen === 'week');
+        placeNav(animate);
+        const page = document.getElementById('page');
+        page.className = 'page' + (state.screen === 'sky' ? ' fitted' : '');
+        page.innerHTML =
+          state.screen === 'sky'
+            ? sky()
+            : state.screen === 'profiles'
+              ? profilesPage()
+              : state.screen === 'settings'
+                ? settingsPage()
+                : weekPage();
+        renderSheet();
+      }
+
+      function renderSheet() {
+        const host = document.getElementById('sheet');
+        if (!state.sheet) return (host.innerHTML = '');
+        const inWeek = state.sheet.startsWith('week:');
+        const owner =
+          state.sheet.startsWith('setting:') || state.sheet === 'none' || inWeek
+            ? null
+            : profiles.find((p) => p.id === state.profile);
+        const [title, body] = inWeek ? weekSheet(state.sheet) : sheetBody(state.sheet, owner?.name);
+        const keep = host.querySelector('.body')?.scrollTop ?? 0;
+        const fresh = !host.querySelector('.sheet');
+        host.innerHTML = `<div class="scrim" data-close style="${fresh ? '' : 'animation:none'}"></div>
+          <section class="sheet" style="${fresh ? '' : 'animation:none'}" aria-label="${title}">
+            <header><h3>${owner ? `${dot(owner)}<span class="crumb">${owner.name} ›</span> ` : inWeek ? `<span class="crumb">${week.range} ›</span> ` : ''}${title}</h3>
+              <button class="btn primary" data-close>Done</button></header>
+            <div class="body">${body}</div>
+          </section>`;
+        host.querySelector('.body').scrollTop = keep;
+      }
+
+      // Typing a name renames the profile's chip as you go.
+      document.addEventListener('input', (event) => {
+        if (!('name' in event.target.dataset)) return;
+        const p = profiles.find((x) => x.id === state.profile);
+        p.name = event.target.value || p.name;
+        document.querySelector(`[data-profile="${p.id}"] .chip-name`).textContent = event.target.value;
+      });
+      document.addEventListener('click', (event) => {
+        const el = event.target.closest('button, .scrim');
+        if (!el) {
+          if (state.menu) {
+            state.menu = null;
+            renderSheet();
+          }
+          return;
+        }
+        const d = el.dataset;
+        if (d.screen) {
+          if (d.screen === state.screen) return;
+          state.screen = d.screen;
+          state.sheet = null;
+          render(true);
+        } else if (d.profile) {
+          state.profile = d.profile;
+          render();
+        } else if (d.color) {
+          const p = profiles.find((x) => x.id === state.profile);
+          p.color = d.color;
+          render();
+        } else if (d.nudge) {
+          showLength(snap(lengths[state.profile] + Number(d.nudge)));
+        } else if (d.pick) {
+          // Changed in place, so the Start button's color can glide rather than jump.
+          if (d.pick === state.picked) return;
+          state.picked = d.pick;
+          try {
+            localStorage.setItem('seiza-prototype-pick', d.pick);
+          } catch {}
+          const p = profiles.find((x) => x.id === d.pick);
+          document.querySelectorAll('[data-pick]').forEach((chip) => {
+            const on = chip.dataset.pick === d.pick;
+            chip.setAttribute('aria-pressed', on);
+            chip.setAttribute('aria-checked', on);
+          });
+          const go = document.querySelector('.go');
+          go.style.setProperty('--pick', p.color);
+          go.querySelector('b').outerHTML = `<b class="swap">${p.name}</b>`;
+          go.querySelector('.time').outerHTML = `<span class="time swap">${p.length}</span>`;
+        } else if (d.sheet) {
+          state.sheet = d.sheet;
+          renderSheet();
+        } else if ('close' in d) {
+          state.sheet = null;
+          state.menu = null;
+          renderSheet();
+        } else if (d.menu) {
+          state.menu = state.menu === d.menu ? null : d.menu;
+          renderSheet();
+        } else if (d.level) {
+          const [name, level] = d.level.split(':');
+          state.levels[name] = level;
+          state.menu = null;
+          renderSheet();
+        } else if (d.choice) {
+          const [key, value] = d.choice.split(':');
+          state.choices[key] = value;
+          renderSheet();
+        } else if (d.expand) {
+          state.expanded = state.expanded === d.expand ? null : d.expand;
+          renderSheet();
+        } else if ('switch' in d) {
+          el.setAttribute('aria-checked', el.getAttribute('aria-checked') !== 'true');
+        }
+      });
+
+      startSky();
+      onScreen((screen) => {
+        const animate = screen !== state.screen;
+        state.screen = screen;
+        state.sheet = null;
+        render(animate && document.readyState === 'complete');
+      });
+      addEventListener('resize', () => placeNav(false));
+    </script>
+  </body>
+</html>

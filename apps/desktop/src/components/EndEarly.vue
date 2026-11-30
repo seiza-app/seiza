@@ -111,16 +111,15 @@ button {
   border: 1px solid var(--line);
   border-radius: 3px;
   background: none;
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  line-height: 1.4;
   transition:
     color 300ms,
     border-color 300ms;
 }
 
 .confirm {
-  color: var(--dim);
+  color: var(--act);
 }
 
 .confirm:hover:not(:disabled) {

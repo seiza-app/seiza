@@ -19,15 +19,10 @@ import {
   useSyncStatus,
 } from '../app';
 
-// Settings › Sync (PLAN §8, Sync): joining a group on a server you run, adding your other
-// computers to it with a pairing code, the group's devices, and whether this computer follows the
-// group's sessions. The core does the work
-// (sync/setup.rs); this shows where it's got to.
-
-defineProps<{
-  /** The section's number in Settings, like "05". */
-  number: string;
-}>();
+// Settings › Sync (PLAN §8, Sync), inside its drawer: joining a group on a server you run, adding
+// your other computers to it with a pairing code, the group's devices, and whether this computer
+// follows the group's sessions. The core does the work (sync/setup.rs); this shows where it's got
+// to, so closing the drawer midway and opening it again picks up where it was.
 
 const status = useSyncStatus();
 const pairing = usePairing();
@@ -181,9 +176,7 @@ const left = computed(() => {
 </script>
 
 <template>
-  <section class="read" aria-labelledby="sync">
-    <h2 id="sync" class="mono">{{ number }} — Sync</h2>
-
+  <div class="sync">
     <template v-if="status && !syncing">
       <div class="field">
         <div class="line">Use your own server</div>
@@ -197,9 +190,8 @@ const left = computed(() => {
           />
         </label>
         <p class="help">
-          Seiza syncs your computers through a small server you run yourself. Everything is encrypted here first, so it
-          only sees when and how much.
-          <a class="mono" :href="serverGuide" @click.prevent="openUrl(serverGuide)">How to run one ↗</a>
+          The address of the server you run. Your other computers use the same one.
+          <a :href="serverGuide" @click.prevent="openUrl(serverGuide)">How to run one ↗</a>
         </p>
       </div>
       <div class="field">
@@ -232,7 +224,7 @@ const left = computed(() => {
           drawn again, once. Stars, constellations and planets stay as they are.
         </p>
         <div class="keys">
-          <button class="key next" type="button" :disabled="busy" @click="join">Join and match the sky</button>
+          <button class="key primary" type="button" :disabled="busy" @click="join">Join and match the sky</button>
           <button class="key" type="button" @click="cancelJoin">Cancel</button>
         </div>
       </div>
@@ -248,7 +240,7 @@ const left = computed(() => {
               autocapitalize="off"
             />
           </label>
-          <button class="key next" type="submit" :disabled="busy || !!joinNeeds">Join</button>
+          <button class="key primary" type="submit" :disabled="busy || !!joinNeeds">Join</button>
           <button class="key" type="button" @click="cancelJoin">Cancel</button>
         </form>
         <p v-if="joinNeeds" class="help note">{{ joinNeeds }}</p>
@@ -256,7 +248,7 @@ const left = computed(() => {
       </div>
       <div v-else class="field">
         <div class="keys">
-          <button class="key next" type="button" :disabled="busy || !address.trim()" @click="startGroup">
+          <button class="key primary" type="button" :disabled="busy || !address.trim()" @click="startGroup">
             Start a new sync group
           </button>
           <button class="key" type="button" :disabled="busy" @click="joining = true">Join with a pairing code</button>
@@ -305,7 +297,7 @@ const left = computed(() => {
             >
             <template v-if="!device.thisDevice">
               <span v-if="removing?.id === device.id" class="buttons">
-                <button class="key next" type="button" :disabled="busy" @click="removeDevice(device)">Remove</button>
+                <button class="key danger" type="button" :disabled="busy" @click="removeDevice(device)">Remove</button>
                 <button class="key" type="button" @click="removing = undefined">Cancel</button>
               </span>
               <button
@@ -341,7 +333,7 @@ const left = computed(() => {
           <div class="line">Add {{ pairing.deviceName }}?</div>
           <p class="help">It typed the code right. Once added, it gets everything this group syncs.</p>
           <div class="keys">
-            <button class="key next" type="button" @click="answerSyncDevice(true)">Add</button>
+            <button class="key primary" type="button" @click="answerSyncDevice(true)">Add</button>
             <button class="key" type="button" @click="answerSyncDevice(false)">Don't add</button>
           </div>
         </template>
@@ -378,7 +370,7 @@ const left = computed(() => {
                 autocapitalize="off"
               />
             </label>
-            <button class="key next" type="submit" :disabled="busy || !newAddress.trim()">Move</button>
+            <button class="key primary" type="submit" :disabled="busy || !newAddress.trim()">Move</button>
             <button class="key" type="button" @click="moving = false">Cancel</button>
           </form>
           <label v-if="askInvite" class="card box">
@@ -400,7 +392,7 @@ const left = computed(() => {
           <div class="line">Leave sync?</div>
           <p class="help">This computer stops syncing and keeps everything on it. The others carry on.</p>
           <div class="keys">
-            <button class="key next" type="button" :disabled="busy" @click="leave">Leave sync</button>
+            <button class="key danger" type="button" :disabled="busy" @click="leave">Leave sync</button>
             <button class="key" type="button" @click="leaving = false">Cancel</button>
           </div>
         </template>
@@ -413,43 +405,24 @@ const left = computed(() => {
 
     <p v-if="note" class="help note" role="status">{{ note }}</p>
     <p v-if="problem" class="help problem" role="alert">{{ problem }}</p>
-  </section>
+  </div>
 </template>
 
 <style scoped>
-/* Laid out like the other sections in Settings (SettingsView.vue). */
-.read {
-  padding: 22px 0 4px;
-}
-
-h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 4px;
-  color: var(--dim);
-  font-weight: 400;
-}
-
-h2::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--tick), transparent);
-}
-
-.faint {
-  color: var(--faint);
-}
-
+/* Laid out like the other drawers in Settings (SettingsView.vue): a field for each setting, with
+   a hairline between them and what it does underneath. */
 .field {
   display: grid;
-  gap: 6px;
-  padding: 10px 0;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.field:not(.field + .field) {
+  padding-top: 0;
 }
 
 .field + .field {
-  border-top: 1px dashed var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .line {
@@ -457,36 +430,40 @@ h2::after {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .help {
   margin: 0;
-  color: var(--faint);
-  font-size: 11.5px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .help a {
-  color: var(--dim);
+  color: var(--act);
   text-decoration: underline;
-  text-decoration-color: var(--tick);
+  text-decoration-color: var(--act-line);
   text-underline-offset: 3px;
 }
 
+.faint {
+  color: var(--faint);
+}
+
 .note {
-  color: var(--dim);
+  color: var(--starlight);
 }
 
 .problem {
-  margin-bottom: 10px;
-  color: var(--glint);
+  color: #ffb3a8;
 }
 
 .status-line {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 2px 0 0;
+  margin: 0;
 }
 
 .server {
@@ -502,26 +479,11 @@ h2::after {
   gap: 6px;
 }
 
-.keys .next,
-.buttons .next {
-  color: var(--starlight);
-  border-color: var(--tick);
-}
-
-.key:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* An input can't draw the frame's corner ticks itself, so a label around it does. */
 .box {
   display: flex;
   flex: 1;
   min-width: 0;
-}
-
-.box:focus-within {
-  --t: var(--tick-bright);
 }
 
 .box input {
@@ -532,7 +494,19 @@ h2::after {
   outline: 0;
   background: none;
   color: var(--starlight);
-  font: 12px var(--mono);
+  font:
+    13px system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+.box input::placeholder {
+  color: var(--faint);
+}
+
+/* What the last try did, under the fields. */
+.sync > .help {
+  margin-top: 8px;
 }
 
 .row {
@@ -550,10 +524,10 @@ h2::after {
 .devices li {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 0;
+  gap: 10px;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .name {

@@ -86,6 +86,7 @@ import NightSky, {
   type SkySatellite,
   type SkyStar,
 } from './components/NightSky.vue';
+import Icon, { type IconName } from './components/Icon.vue';
 import ProfileList from './components/ProfileList.vue';
 import SeizaWordmark from './components/SeizaWordmark.vue';
 import SettingsView from './components/SettingsView.vue';
@@ -107,23 +108,26 @@ watch(view, (to) => to !== 'sky' && (exploring.value = false));
 // The week the report is showing, so the sky can line its constellations up behind it.
 const reportWeek = ref<number>();
 watch(view, (to) => to !== 'week' && (reportWeek.value = undefined));
-const tabs: { view: View; label: string }[] = [
-  { view: 'sky', label: 'Sky' },
-  { view: 'week', label: 'Your week' },
-  { view: 'profiles', label: 'Profiles' },
-  { view: 'settings', label: 'Settings' },
+const tabs: { view: View; label: string; icon: IconName }[] = [
+  { view: 'sky', label: 'Sky', icon: 'sky' },
+  { view: 'week', label: 'Week', icon: 'week' },
+  { view: 'profiles', label: 'Profiles', icon: 'profiles' },
+  { view: 'settings', label: 'Settings', icon: 'settings' },
 ];
 // Pages slide in from the side their tab is on.
 const slide = ref<'slide-forward' | 'slide-back'>('slide-forward');
 const tabIndex = (of: View) => tabs.findIndex((tab) => tab.view === of);
 watch(view, (to, from) => (slide.value = tabIndex(to) >= tabIndex(from) ? 'slide-forward' : 'slide-back'));
 
-// A glowing dot that glides to the selected tab.
+// A soft light with a star at its foot, which glides to the selected tab.
 const tabBar = ref<HTMLElement>();
 const dotLeft = ref(0);
+const dotWidth = ref(0);
 function placeDot() {
   const selected = tabBar.value?.querySelector<HTMLElement>('[aria-current="page"]');
-  if (selected) dotLeft.value = selected.offsetLeft;
+  if (!selected) return;
+  dotLeft.value = selected.offsetLeft;
+  dotWidth.value = selected.offsetWidth;
 }
 watch(view, () => void nextTick(placeDot));
 const tabBarResized = new ResizeObserver(placeDot);
@@ -498,6 +502,9 @@ async function run(action: () => Promise<void>, { keepError = false } = {}) {
     :play="playNow"
     @view="(seen: { zoom: number; aimed?: string }) => (skyView = seen)"
   />
+  <!-- Off the Sky, a veil dims the stars behind the page so its words stay easy to read; less on
+       Your week, whose constellation is behind it. -->
+  <div class="veil" :class="{ on: view !== 'sky', light: view === 'week' }" aria-hidden="true" />
   <!-- The Sky fits the window, so its task list scrolls inside rather than pushing the page. -->
   <main :class="{ fitted: view === 'sky' }">
     <!-- Explore clears the header away too, so the sky is on its own. -->
@@ -509,12 +516,12 @@ async function run(action: () => Promise<void>, { keepError = false } = {}) {
         </span>
       </div>
       <nav ref="tabBar" class="tabs" aria-label="Pages">
-        <span class="here" :style="{ translate: `${dotLeft}px 0` }" aria-hidden="true" />
+        <span class="here" :style="{ translate: `${dotLeft}px 0`, width: `${dotWidth}px` }" aria-hidden="true" />
         <!-- The report waits between sessions. -->
         <button
           v-for="tab in tabs"
           :key="tab.view"
-          class="tab mono"
+          class="tab"
           :class="{ news: tab.view === 'settings' && newVersion }"
           type="button"
           :aria-current="view === tab.view ? 'page' : undefined"
@@ -522,7 +529,8 @@ async function run(action: () => Promise<void>, { keepError = false } = {}) {
           :title="tab.view === 'week' && snapshot?.session ? 'Your week opens again when this session ends' : undefined"
           @click="view = tab.view"
         >
-          {{ tab.label }}<span v-if="tab.view === 'settings' && newVersion" class="hidden">, new version</span>
+          <Icon :name="tab.icon" />{{ tab.label
+          }}<span v-if="tab.view === 'settings' && newVersion" class="hidden">, new version</span>
         </button>
       </nav>
     </header>
@@ -542,6 +550,7 @@ async function run(action: () => Promise<void>, { keepError = false } = {}) {
           :offer-update="updateOffer"
           :star-count="starCount"
           :glance="glance"
+          :last-profile-id="log[log.length - 1]?.profileId"
           :stardust="totalStardust"
           :week-count="skyConstellations.length"
           :planet-count="skyPlanets.length"
@@ -655,27 +664,69 @@ h1 {
   font-size: 22px;
 }
 
+.veil {
+  position: fixed;
+  inset: 0;
+  background: rgb(8 11 22 / 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms var(--ease);
+}
+
+.veil.on {
+  opacity: 1;
+}
+
+.veil.light {
+  opacity: 0.6;
+}
+
+/* The pages, each a word with an icon; the one you're on lit by a star that glides to it. */
 .tabs {
+  /* Gold, unless Settings picks another glow. */
+  --dot-star: var(--nav-star, var(--glow));
   position: relative;
   display: flex;
-  gap: 14px;
-  margin-top: 9px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
+  gap: 2px;
+  margin-top: 10px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgb(8 11 22 / 0.72);
 }
 
 .tab {
-  padding: 0 0 0 10px;
-  border-radius: 0;
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 0;
+  border-radius: 3px;
   background: none;
+  color: var(--act);
+  font-size: 12.5px;
+  white-space: nowrap;
   transition:
     color 400ms,
     opacity 400ms;
 }
 
-.tab:hover,
+.tab .icon {
+  transition: color 400ms;
+}
+
+.tab:not(:disabled, [aria-current='page']):hover {
+  color: #dbe5ff;
+}
+
 .tab[aria-current='page'] {
   color: var(--starlight);
+}
+
+.tab[aria-current='page'] .icon {
+  color: var(--dot-star);
 }
 
 /* A new version is out: a small dot after Settings, until it's installed. */
@@ -684,8 +735,9 @@ h1 {
   display: inline-block;
   width: 4px;
   height: 4px;
-  margin-left: 5px;
-  vertical-align: 0.45em;
+  margin-left: 1px;
+  align-self: flex-start;
+  margin-top: 2px;
   border-radius: 50%;
   background: var(--glow);
   box-shadow: 0 0 5px var(--glow);
@@ -705,17 +757,44 @@ h1 {
   cursor: default;
 }
 
-/* The current page's glowing dot, which glides to each tab picked. */
+/* The light under the page you're on, and the star at its foot, in gold unless Settings picks
+   another glow. */
 .here {
   position: absolute;
-  top: 6px;
+  top: 3px;
+  bottom: 3px;
   left: 0;
+  border-radius: 3px;
+  background: radial-gradient(
+    ellipse 60% 90% at 50% 100%,
+    color-mix(in srgb, var(--dot-star) 22%, transparent),
+    transparent 75%
+  );
+  transition:
+    translate 520ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    width 520ms cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+
+.here::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
   width: 4px;
   height: 4px;
+  margin-left: -2px;
   border-radius: 50%;
-  background: var(--dot);
-  box-shadow: 0 0 6px var(--dot);
-  transition: translate 500ms var(--ease);
+  background: color-mix(in srgb, var(--dot-star) 50%, white);
+  box-shadow:
+    0 0 4px 1px var(--dot-star),
+    0 0 10px 2px color-mix(in srgb, var(--dot-star) 50%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .here,
+  .veil {
+    transition: none;
+  }
 }
 
 main.fitted {
