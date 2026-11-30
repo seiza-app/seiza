@@ -3,6 +3,7 @@ import type {
   AppRule,
   BlockerStatus,
   ConstellationName,
+  GateSettings,
   GateVisitRecord,
   GlowColor,
   ImportReport,
@@ -11,9 +12,11 @@ import type {
   PairingState,
   SatelliteAction,
   SavedBackup,
+  SavedLink,
   SessionRecord,
   Settings,
   SiteRule,
+  SiteSettings,
   SkyState,
   Snapshot,
   SyncDevice,
@@ -101,6 +104,23 @@ export const setProfilePlan = (profileId: string, plan: string) =>
 
 export const setProfileStarColor = (profileId: string, color: string) =>
   invoke<void>('set_profile_star_color', { profileId, color });
+
+// Profiles themselves, as in the extension's settings: each returns the new profile's id.
+export const addProfile = (name: string, starColor: string) => invoke<string>('add_profile', { name, starColor });
+export const duplicateProfile = (profileId: string) => invoke<string>('duplicate_profile', { profileId });
+export const renameProfile = (profileId: string, name: string) => invoke<void>('rename_profile', { profileId, name });
+/** Moves a profile earlier (-1) or later (1) in the list. */
+export const moveProfile = (profileId: string, offset: number) => invoke<void>('move_profile', { profileId, offset });
+/** Deletes profiles, skipping the running one, and always keeping one. */
+export const deleteProfiles = (profileIds: string[]) => invoke<void>('delete_profiles', { profileIds });
+export const resetStarterProfiles = () => invoke<void>('reset_starter_profiles');
+
+/** How a profile's redirect page lets you through, and the links it offers. */
+export const setProfileRedirect = (profileId: string, gate: GateSettings, links: SavedLink[]) =>
+  invoke<void>('set_profile_redirect', { profileId, gate, links });
+
+/** What's set for sites outside any profile: taming all the time, time limits, hidden parts. */
+export const setSiteSettings = (settings: SiteSettings[]) => invoke<void>('set_site_settings', { settings });
 
 /** The apps that can be added to a profile. */
 export const installedApps = () => invoke<InstalledApp[]>('installed_apps');

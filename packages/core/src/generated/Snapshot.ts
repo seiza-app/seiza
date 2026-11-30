@@ -6,6 +6,7 @@ import type { ProfileSummary } from "./ProfileSummary";
 import type { Satellite } from "./Satellite";
 import type { SessionGoal } from "./SessionGoal";
 import type { Settings } from "./Settings";
+import type { SiteSettings } from "./SiteSettings";
 
 /**
  * Everything the UI shows, sent whenever it changes.
@@ -49,4 +50,9 @@ ownQuotes: Array<OwnQuote>,
 /**
  * The last session's goal, between sessions, until "Did you do it?" is answered.
  */
-goalToAnswer: SessionGoal | null, };
+goalToAnswer: SessionGoal | null, 
+/**
+ * What's set for sites outside any profile: taming all the time, time limits with no
+ * session running, and parts of their pages picked to hide.
+ */
+siteSettings: Array<SiteSettings>, };

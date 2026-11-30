@@ -24,4 +24,8 @@ askGoal: boolean,
 /**
  * The if-then plan its redirect page shows, or "" if it has none.
  */
-plan: string, };
+plan: string, 
+/**
+ * Its redirect settings as saved, with the plan, for the window to fill in the defaults.
+ */
+redirect: import('../types').Profile['redirect'] | null, };

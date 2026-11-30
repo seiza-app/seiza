@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { OtherSitesLevel, Profile, SiteLevel, SiteRule } from '@lock-in/core';
+import type { OtherSitesLevel, Profile, SiteLevel, SiteRecipe, SiteRule } from '@lock-in/core';
 import {
   hasRoomForOwnSite,
+  isLooser,
   maxOwnSites,
   ownSiteDomain,
   ownSiteRecipe,
@@ -13,14 +14,15 @@ import {
 import { recipes } from '@lock-in/recipes';
 import { computed, ref } from 'vue';
 import SegmentedControl from './SegmentedControl.vue';
+import SiteDetails from './SiteDetails.vue';
 
 // A profile's sites, the same list as in the browser extension's settings: each built-in site,
-// then any added by address, with its level. The extension does the taming and redirecting, and
-// gets every change here through the link. What Tamed hides, and page rules, are set there, and
-// so are the parts of a page picked to hide with its element picker, and taming a site all the
-// time with no session running. Every other site, at the end, is what happens to the rest, so a
-// profile can let through only the sites it allows.
-const props = defineProps<{ sites: SiteRule[]; otherSites: OtherSitesLevel }>();
+// then any added by address, with its level, and under More, what Tamed hides, page rules and a
+// time limit. The extension does the taming and redirecting, and gets every change here through
+// the link. The parts of a page picked to hide are picked on the page, from the extension's popup.
+// Every other site, at the end, is what happens to the rest, so a profile can let through only the
+// sites it allows.
+const props = defineProps<{ sites: SiteRule[]; otherSites: OtherSitesLevel; profileName: string }>();
 const emit = defineEmits<{ update: [sites: SiteRule[], otherSites: OtherSitesLevel] }>();
 
 const own = computed(() =>
@@ -66,6 +68,26 @@ const remove = (recipeId: string) => edit((list) => withSiteRemoved(list, 'this'
 
 const pageCount = (id: string) => ruleFor(id)?.paths?.length ?? 0;
 
+// Which sites have More open, to set what Tamed hides, page rules and a time limit.
+const expanded = ref(new Set<string>());
+// What More holds for a site: toggles while part of it is tamed, page rules, and a time limit
+// while part of it is open.
+const moreFor = (recipe: SiteRecipe) => {
+  const levels = [levelOf(recipe.id), ...(ruleFor(recipe.id)?.paths ?? []).map((page) => page.level)];
+  return [
+    recipe.toggles.length > 0 && levels.includes('tamed') && 'toggles',
+    'pages',
+    levels.some((level) => !isLooser('tamed', level)) && 'time limit',
+  ]
+    .filter((part) => typeof part === 'string')
+    .join(', ');
+};
+const toggleMore = (id: string) => {
+  const next = new Set(expanded.value);
+  if (!next.delete(id)) next.add(id);
+  expanded.value = next;
+};
+
 // Adding a site by its address. One that's built in is already listed.
 const draft = ref('');
 const found = computed(() => (draft.value.trim() ? siteFor(recipes, draft.value) : undefined));
@@ -104,6 +126,9 @@ function add() {
           <span v-if="pageCount(recipe.id)" class="pages mono">
             + {{ pageCount(recipe.id) }} page {{ pageCount(recipe.id) === 1 ? 'rule' : 'rules' }}
           </span>
+          <span v-if="ruleFor(recipe.id)?.limit" class="pages mono">
+            {{ ruleFor(recipe.id)?.limit?.minutes }} min a visit
+          </span>
         </span>
         <SegmentedControl
           class="levels"
@@ -123,6 +148,17 @@ function add() {
           ×
         </button>
         <span v-else class="spacer" aria-hidden="true" />
+        <button class="key more" type="button" :aria-expanded="expanded.has(recipe.id)" @click="toggleMore(recipe.id)">
+          {{ expanded.has(recipe.id) ? 'Less' : 'More' }}: {{ moreFor(recipe) }}
+        </button>
+        <SiteDetails
+          v-if="expanded.has(recipe.id)"
+          :recipe="recipe"
+          :rule="ruleFor(recipe.id)"
+          :other-sites="otherSites"
+          :profile-name="profileName"
+          @edit="edit"
+        />
       </li>
       <li class="others">
         <span class="name"><b>Every other site</b></span>
@@ -153,9 +189,8 @@ function add() {
     <p class="help">
       These apply in the browser, through Seiza's extension, while this profile runs. Added sites start out redirected
       (or allowed, while every other site is kept away), and the browser asks once to let Seiza reach each one, or every
-      site to keep away the ones that aren't listed. What Tamed hides, and page rules, are set in the extension's
-      settings. To hide part of a page, open the site and choose Hide parts of this page in the extension's popup. Any
-      site can also be tamed all the time, with no session running, set there too.
+      site to keep away the ones that aren't listed. To hide part of a page, open the site and choose Hide parts of this
+      page in the extension's popup. How sites look with no session running is under No session, below the profiles.
     </p>
   </div>
 </template>
@@ -267,6 +302,12 @@ ul {
 
 .key {
   padding: 2px 8px;
+}
+
+.key.more {
+  grid-row: auto;
+  grid-column: 1 / -1;
+  justify-self: start;
 }
 
 .add {
