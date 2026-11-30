@@ -15,6 +15,7 @@ import {
   withProfileRenamed,
   withOtherSites,
   withSiteLevel,
+  withSiteLimit,
   withStarColor,
   withPathRuleRemoved,
   withPathRules,
@@ -23,6 +24,7 @@ import {
   withGateVisitContinued,
   withGateVisitWhy,
   withAllTheTime,
+  withAllTheTimeLimit,
   withAllTheTimeToggle,
   withHiddenPart,
   withHiddenPartRemoved,
@@ -41,6 +43,7 @@ import {
   type OtherSitesLevel,
   type SiteLevel,
   type SiteRecipe,
+  type VisitLimit,
   type WhyReason,
   sessionProfile,
   withRulesEdited,
@@ -235,6 +238,14 @@ export async function removePageRule(profileId: string, recipeId: string, path: 
   await editSites(profileId, (list) => withPathRuleRemoved(list, profileId, recipeId, path));
 }
 
+/**
+ * Sets a time limit on each visit to a site in a profile, or takes it off. During one of its Hard
+ * sessions it can only get stricter. Resolves to whether it saved.
+ */
+export function setSiteLimit(profileId: string, recipeId: string, limit: VisitLimit | undefined): Promise<boolean> {
+  return editSites(profileId, (list) => withSiteLimit(list, profileId, recipeId, limit));
+}
+
 /** Changes what's set for sites outside any profile. */
 function editSiteSettings(edit: (list: SiteSettings[]) => SiteSettings[]): Promise<void> {
   return inTurn(async () => siteSettings.setValue(edit(await siteSettings.getValue())));
@@ -278,6 +289,11 @@ export async function setAllTheTime(recipeId: string, on: boolean): Promise<void
 /** Sets a toggle for a site tamed all the time. */
 export async function setAllTheTimeToggle(recipeId: string, toggleId: string, value: boolean): Promise<void> {
   await editSiteSettings((list) => withAllTheTimeToggle(list, recipeId, toggleId, value));
+}
+
+/** Sets a time limit on each visit to a site while no session is running, or takes it off. */
+export async function setAllTheTimeLimit(recipeId: string, limit: VisitLimit | undefined): Promise<void> {
+  await editSiteSettings((list) => withAllTheTimeLimit(list, recipeId, limit));
 }
 
 /** Restores the starter profiles to how they shipped. The user's own profiles are kept. */

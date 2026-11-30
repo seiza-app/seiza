@@ -41,6 +41,19 @@ pub struct HiddenPart {
     pub label: String,
 }
 
+/// A time limit on each visit to a site that's allowed or tamed: a tab gets `minutes` on the site,
+/// then locks. With a break, the whole site then stays locked for `break_minutes`, in every tab,
+/// before it opens again. Without one, only that tab locks, and a new visit gets its own minutes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VisitLimit {
+    pub minutes: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub break_minutes: Option<u32>,
+}
+
 /// How one site is treated by a profile. Built-in sites go by their recipe's id, like "reddit";
 /// ones people add themselves by their address, like "site:example.com".
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -57,11 +70,16 @@ pub struct SiteRule {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub paths: Option<Vec<PathRule>>,
+    /// A time limit on each visit, while the site (or the page) is allowed or tamed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub limit: Option<VisitLimit>,
 }
 
 /// What's set for a site outside any profile: the parts of its page picked to hide, which are
-/// hidden whenever it's tamed (in any profile's session, or all the time), and whether it's
-/// tamed all the time, even with no session running, with toggles of its own for then.
+/// hidden whenever it's tamed (in any profile's session, or all the time), whether it's
+/// tamed all the time, even with no session running, with toggles of its own for then, and a
+/// time limit on visits while no session is running.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -78,6 +96,10 @@ pub struct SiteSettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, as = "Option<std::collections::HashMap<String, bool>>")]
     pub toggles: Option<BTreeMap<String, bool>>,
+    /// A time limit on each visit while no session is running.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub limit: Option<VisitLimit>,
 }
 
 /// The most sites a profile keeps, and page rules and toggles a site keeps, so a bad sync can't
@@ -89,6 +111,30 @@ const MAX_TOGGLES: usize = 50;
 const MAX_HIDDEN: usize = 50;
 const MAX_SELECTOR_LENGTH: usize = 500;
 const MAX_LABEL_LENGTH: usize = 80;
+/// The longest a visit or a break can be. The extension offers the same (`maxLimitMinutes`).
+const MAX_LIMIT_MINUTES: u32 = 240;
+
+/// A limit as it can be kept: none for no minutes, a break of none for no minutes, and neither
+/// longer than the most there can be.
+pub fn tidy_limit(limit: Option<VisitLimit>) -> Option<VisitLimit> {
+    let limit = limit.filter(|limit| limit.minutes > 0)?;
+    Some(VisitLimit {
+        minutes: limit.minutes.min(MAX_LIMIT_MINUTES),
+        break_minutes: limit
+            .break_minutes
+            .filter(|&minutes| minutes > 0)
+            .map(|minutes| minutes.min(MAX_LIMIT_MINUTES)),
+    })
+}
+
+/// Whether `new` gives a visit more than `old` did: no limit where there was one, more minutes,
+/// or a shorter break (or none).
+fn limit_looser(old: Option<VisitLimit>, new: Option<VisitLimit>) -> bool {
+    let Some(old) = old else { return false };
+    let Some(new) = new else { return true };
+    let old_break = old.break_minutes.unwrap_or(0);
+    new.minutes > old.minutes || new.break_minutes.unwrap_or(0) < old_break
+}
 
 /// Drops site rules that can't be right (an id that isn't a site, a page path that isn't a
 /// path, a hidden part whose selector could break out of the stylesheet), and anything past the
@@ -108,6 +154,7 @@ pub fn tidy(sites: Vec<SiteRule>) -> Vec<SiteRule> {
                 toggles.pop_last();
             }
         }
+        site.limit = tidy_limit(site.limit);
     }
     sites
 }
@@ -139,12 +186,14 @@ pub fn tidy_settings(settings: Vec<SiteSettings>) -> Vec<SiteSettings> {
                 toggles.pop_last();
             }
         }
+        site.limit = tidy_limit(site.limit);
     }
     settings
 }
 
-/// Adds a backup's site settings to these: parts hidden in either are hidden, and a site tamed
-/// all the time here keeps its own toggles. Returns whether anything changed.
+/// Adds a backup's site settings to these: parts hidden in either are hidden, a site tamed
+/// all the time here keeps its own toggles, and one with a time limit here keeps it. Returns
+/// whether anything changed.
 pub fn merge_settings(here: &mut Vec<SiteSettings>, theirs: Vec<SiteSettings>) -> bool {
     let before = here.clone();
     for site in tidy_settings(theirs) {
@@ -164,6 +213,7 @@ pub fn merge_settings(here: &mut Vec<SiteSettings>, theirs: Vec<SiteSettings>) -
                     mine.all_the_time = site.all_the_time;
                     mine.toggles = mine.toggles.take().or(site.toggles);
                 }
+                mine.limit = mine.limit.or(site.limit);
             }
         }
     }
@@ -217,8 +267,8 @@ pub fn other_sites(saved: Option<SiteLevel>) -> SiteLevel {
 
 /// Whether `new` lets through anything `old` kept away: a site or page at a looser level, one
 /// taken off (so it's treated like every other site), one added at a looser level than every
-/// other site, or every other site loosened. A new page rule can't be looser than anything
-/// already set on its site. Not allowed during a Hard session. The extension checks the same
+/// other site, every other site loosened, or a site's time limit loosened. A new page rule can't
+/// be looser than anything already set on its site. Not allowed during a Hard session. The extension checks the same
 /// (packages/core/src/sites.ts).
 pub fn looser(old: SiteList, new: SiteList) -> bool {
     if new.others < old.others {
@@ -250,7 +300,10 @@ pub fn looser(old: SiteList, new: SiteList) -> bool {
         let new_page_looser = pages
             .iter()
             .any(|page| !old_pages.iter().any(|p| same_path(p, page)) && page.level < strictest);
-        level < old_level || page_loosened || new_page_looser
+        // A limit only counts while some of the site is open (allowed or tamed).
+        let open = level <= SiteLevel::Tamed || pages.iter().any(|page| page.level <= SiteLevel::Tamed);
+        let limit = open && limit_looser(before.and_then(|site| site.limit), kept.and_then(|site| site.limit));
+        level < old_level || page_loosened || new_page_looser || limit
     })
 }
 
@@ -272,6 +325,7 @@ mod tests {
             recipe_id: id.into(),
             level,
             toggles: None,
+            limit: None,
             paths: (!paths.is_empty()).then(|| {
                 paths
                     .iter()
@@ -321,6 +375,7 @@ mod tests {
             hidden: Some(hidden),
             all_the_time: None,
             toggles: None,
+            limit: None,
         }
     }
 
@@ -429,6 +484,86 @@ mod tests {
         assert!(!looser(allowlist(&docs, Restricted), allowlist(&[], Restricted)));
         let restricted = vec![site("x", Restricted, &[])];
         assert!(looser(allowlist(&restricted, Redirected), allowlist(&[], Redirected)));
+    }
+
+    fn limited(id: &str, level: SiteLevel, minutes: u32, break_minutes: Option<u32>) -> SiteRule {
+        SiteRule {
+            limit: Some(VisitLimit { minutes, break_minutes }),
+            ..site(id, level, &[])
+        }
+    }
+
+    #[test]
+    fn reads_a_time_limit_and_writes_it_back_the_same() {
+        let saved = r#"[{"recipeId":"reddit","level":"tamed","limit":{"minutes":2,"breakMinutes":15}},{"recipeId":"youtube","level":"allowed","limit":{"minutes":5}}]"#;
+        let sites: Vec<SiteRule> = serde_json::from_str(saved).unwrap();
+        assert_eq!(sites[1].limit.unwrap().break_minutes, None);
+        assert_eq!(serde_json::to_string(&sites).unwrap(), saved);
+        let settings = r#"[{"recipeId":"reddit","limit":{"minutes":3}}]"#;
+        let parsed: Vec<SiteSettings> = serde_json::from_str(settings).unwrap();
+        assert_eq!(serde_json::to_string(&tidy_settings(parsed)).unwrap(), settings);
+    }
+
+    #[test]
+    fn tidying_a_time_limit_keeps_it_in_range() {
+        let tidied = tidy(vec![
+            limited("reddit", Tamed, 0, Some(5)),
+            limited("youtube", Allowed, 900, Some(0)),
+            limited("x", Allowed, 2, Some(9_000)),
+        ]);
+        assert_eq!(tidied[0].limit, None);
+        assert_eq!(
+            tidied[1].limit,
+            Some(VisitLimit {
+                minutes: MAX_LIMIT_MINUTES,
+                break_minutes: None
+            })
+        );
+        assert_eq!(tidied[2].limit.unwrap().break_minutes, Some(MAX_LIMIT_MINUTES));
+    }
+
+    #[test]
+    fn a_time_limit_only_gets_stricter_during_a_hard_session() {
+        let old = vec![limited("reddit", Tamed, 2, Some(15))];
+        // Adding one, fewer minutes or a longer break are stricter.
+        assert!(!looser(list(&[site("reddit", Tamed, &[])]), list(&old)));
+        assert!(!looser(list(&old), list(&[limited("reddit", Tamed, 1, Some(30))])));
+        assert!(!looser(list(&old), list(&[site("reddit", Restricted, &[])])));
+        // Taking it off, more minutes or a shorter break are looser.
+        assert!(looser(list(&old), list(&[site("reddit", Tamed, &[])])));
+        assert!(looser(list(&old), list(&[limited("reddit", Tamed, 3, Some(15))])));
+        assert!(looser(list(&old), list(&[limited("reddit", Tamed, 2, None)])));
+        assert!(looser(list(&old), list(&[])));
+    }
+
+    #[test]
+    fn merging_a_backup_keeps_the_time_limit_here() {
+        let mut here = vec![SiteSettings {
+            limit: Some(VisitLimit {
+                minutes: 2,
+                break_minutes: None,
+            }),
+            ..hiding("reddit", &["aside"])
+        }];
+        let theirs = vec![
+            SiteSettings {
+                limit: Some(VisitLimit {
+                    minutes: 9,
+                    break_minutes: None,
+                }),
+                ..hiding("reddit", &[])
+            },
+            SiteSettings {
+                limit: Some(VisitLimit {
+                    minutes: 4,
+                    break_minutes: Some(10),
+                }),
+                ..hiding("youtube", &[])
+            },
+        ];
+        merge_settings(&mut here, theirs);
+        assert_eq!(here[0].limit.unwrap().minutes, 2);
+        assert_eq!(here[1].limit.unwrap().break_minutes, Some(10));
     }
 
     #[test]

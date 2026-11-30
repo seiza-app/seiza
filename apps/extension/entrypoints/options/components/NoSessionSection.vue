@@ -6,10 +6,12 @@ import {
   ownSiteRecipe,
   siteSettingsFor,
   type SiteRecipe,
+  type VisitLimit,
 } from '@lock-in/core';
 import { recipes } from '@lock-in/recipes';
 import { computed } from 'vue';
 import RecipePreview from '@/components/preview/RecipePreview.vue';
+import TimeLimit from '@/components/TimeLimit.vue';
 import ToggleSwitch from '@/components/ToggleSwitch.vue';
 import HiddenParts from './HiddenParts.vue';
 
@@ -42,14 +44,18 @@ function setAlways(recipe: SiteRecipe, on: boolean) {
   if (on && needsReach(recipe)) void askToReach([recipe.name]);
   void setAllTheTime(recipe.id, on);
 }
+function setLimit(recipe: SiteRecipe, limit: VisitLimit | undefined) {
+  if (limit && needsReach(recipe)) void askToReach([recipe.name]);
+  void setAllTheTimeLimit(recipe.id, limit);
+}
 </script>
 
 <template>
   <h2>No session</h2>
   <p class="help">
     How sites look when no session is running, whichever profile you use. Tame a site all the time to keep its feeds and
-    the like hidden every day; in a session, its profile's settings apply instead. Parts you hide on a page, from
-    Seiza's popup on the site, are hidden whenever it's tamed, in a session too.
+    the like hidden every day, or give each visit a time limit; in a session, its profile's settings apply instead.
+    Parts you hide on a page, from Seiza's popup on the site, are hidden whenever it's tamed, in a session too.
   </p>
   <ul v-if="sites" class="list sites">
     <li v-for="recipe in listed" :key="recipe.id">
@@ -58,12 +64,12 @@ function setAlways(recipe: SiteRecipe, on: boolean) {
         :model-value="!!settingsOf(recipe)?.allTheTime"
         @update:model-value="setAlways(recipe, $event)"
       />
+      <p v-if="settingsOf(recipe)?.allTheTime" class="help small">{{ allTheTimeNote(recipe.name, true) }}</p>
+      <p v-if="needsReach(recipe) && (settingsOf(recipe)?.allTheTime || settingsOf(recipe)?.limit)" class="reach">
+        <span>Seiza can't reach {{ recipe.name }} yet, so it's left alone for now.</span>
+        <button type="button" class="text-button" @click="askToReach([recipe.name])">Let Seiza reach it</button>
+      </p>
       <template v-if="settingsOf(recipe)?.allTheTime">
-        <p class="help small">{{ allTheTimeNote(recipe.name, true) }}</p>
-        <p v-if="needsReach(recipe)" class="reach">
-          <span>Seiza can't reach {{ recipe.name }} yet, so it's left alone for now.</span>
-          <button type="button" class="text-button" @click="askToReach([recipe.name])">Let Seiza reach it</button>
-        </p>
         <div v-if="recipe.toggles.length" class="toggles">
           <RecipePreview
             :recipe-id="recipe.id"
@@ -79,6 +85,12 @@ function setAlways(recipe: SiteRecipe, on: boolean) {
           />
         </div>
       </template>
+      <TimeLimit
+        :site-name="recipe.name"
+        when="with no session running"
+        :model-value="settingsOf(recipe)?.limit"
+        @update:model-value="setLimit(recipe, $event)"
+      />
       <HiddenParts :recipe="recipe" :locked="locked" />
     </li>
   </ul>

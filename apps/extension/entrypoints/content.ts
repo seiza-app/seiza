@@ -14,10 +14,13 @@ import {
   siteAccess,
   siteRecipes,
   siteSettingsFor,
+  visitLimitFor,
+  visitState,
   type Profile,
   type Session,
   type SiteRecipe,
   type SiteSettings,
+  type Visit,
 } from '@lock-in/core';
 import { recipes } from '@lock-in/recipes';
 import type { Picker } from '@/utils/picker';
@@ -53,6 +56,95 @@ export default defineContentScript({
     let removeOverlay: (() => void) | undefined;
     let overlayKey = '';
     let recheck: number | undefined;
+    const clearCover = () => {
+      removeOverlay?.();
+      removeOverlay = undefined;
+      overlayKey = '';
+    };
+    // Only redraws the cover when what it says would change.
+    const cover = (key: string, options: Parameters<typeof showPauseOverlay>[0]) => {
+      if (key === overlayKey) return;
+      removeOverlay?.();
+      overlayKey = key;
+      removeOverlay = showPauseOverlay(options);
+    };
+
+    // A time limit on this visit (visitLimit.ts): the visit, from the background, which knows
+    // the tab; the readout for its last minute; and a timer for when that or the lock is due.
+    let visit: { recipeId: string; value: Visit } | undefined;
+    let askingForVisit = false;
+    let removeClock: (() => void) | undefined;
+    let clockEndsAt = 0;
+    let limitTimer: number | undefined;
+    const clearClock = () => {
+      removeClock?.();
+      removeClock = undefined;
+      clockEndsAt = 0;
+    };
+    const limitCover = () => overlayKey.startsWith('limit:');
+
+    function checkLimit() {
+      clearTimeout(limitTimer);
+      const recipe = findRecipe(known, url);
+      const limit =
+        recipe &&
+        visitLimitFor({ session, profiles: profileList, siteSettings: sites, recipeId: recipe.id, path: url.pathname });
+      if (!recipe || !limit) {
+        clearCover();
+        clearClock();
+        return;
+      }
+      if (visit?.recipeId !== recipe.id) {
+        // Anything else covering the tab is out of date already. A lock stays until the answer.
+        if (!limitCover()) clearCover();
+        if (askingForVisit) return;
+        askingForVisit = true;
+        void visitFor(recipe.id)
+          .then((value) => {
+            if (value) visit = { recipeId: recipe.id, value };
+          })
+          .catch(() => {})
+          .finally(() => {
+            askingForVisit = false;
+            if (visit?.recipeId === recipe.id) apply();
+          });
+        return;
+      }
+
+      const now = Date.now();
+      const state = visitState(limit, visit.value, now);
+      if (state.state === 'open') {
+        clearCover();
+        const left = state.endsAt - now;
+        if (left > 60_000) clearClock();
+        else if (clockEndsAt !== state.endsAt) {
+          clearClock();
+          clockEndsAt = state.endsAt;
+          removeClock = showVisitClock(recipe.name, state.endsAt);
+        }
+        limitTimer = ctx.setTimeout(() => apply(), (left > 60_000 ? left - 60_000 : left) + 100);
+        return;
+      }
+
+      clearClock();
+      const shared = {
+        siteName: recipe.name,
+        profileName: sessionProfile(profileList, session)?.name,
+        onBack: history.length > 1 ? () => history.back() : undefined,
+        onClose: () => void closeThisTab(),
+      };
+      if (state.state === 'break') {
+        // The break is the site's, so other tabs and the next visit keep it too.
+        if ((visit.value.breakUntil ?? 0) < state.until) {
+          visit.value = { ...visit.value, breakUntil: state.until };
+          void startBreak(recipe.id, state.until).catch(() => {});
+        }
+        cover(`limit:break:${state.until}`, { ...shared, reason: 'break', until: state.until });
+        limitTimer = ctx.setTimeout(() => apply(), state.until - now + 250);
+      } else {
+        cover(`limit:up:${limit.minutes}`, { ...shared, reason: 'time-up', minutes: limit.minutes });
+      }
+    }
 
     const savedWhilePicking = () => (picking && siteSettingsFor(sites, picking.recipeId)?.hidden) ?? [];
     // The site settings and session as the page's own stylesheet sees them: while picking,
@@ -163,22 +255,18 @@ export default defineContentScript({
       clearTimeout(recheck);
 
       if (check.action === 'none') {
-        removeOverlay?.();
-        removeOverlay = undefined;
-        overlayKey = '';
         if (check.recheckAt) recheck = ctx.setTimeout(() => apply(), check.recheckAt - Date.now() + 250);
-      } else if (check.action === 'redirect') {
+        checkLimit();
+        return;
+      }
+      clearTimeout(limitTimer);
+      clearClock();
+      if (check.action === 'redirect') {
         location.replace(redirectPageUrl(url.href, { expired: check.passExpired }));
       } else {
         const restricted = check.action === 'block';
         const reason = restricted ? 'restricted' : check.passExpired ? 'expired' : 'open-before';
-        // Only redraw the cover when what it says would change.
-        const key = `${reason}:${check.profile.name}`;
-        if (key === overlayKey) return;
-
-        removeOverlay?.();
-        overlayKey = key;
-        removeOverlay = showPauseOverlay({
+        cover(`${reason}:${check.profile.name}`, {
           siteName: check.recipe.name,
           profileName: check.profile.name,
           reason,
@@ -270,9 +358,18 @@ export default defineContentScript({
       url = newUrl;
       if (pageChanged) apply(true);
     });
-    // Timers in background tabs can run late, so check again whenever the tab comes back.
+    // Timers in background tabs can run late, so check again whenever the tab comes back, asking
+    // for the visit again too, since another tab may have started a break meanwhile. A page
+    // brought back by Back or Forward may be a new visit.
     ctx.addEventListener(document, 'visibilitychange', () => {
-      if (document.visibilityState === 'visible') apply();
+      if (document.visibilityState !== 'visible') return;
+      visit = undefined;
+      apply();
+    });
+    ctx.addEventListener(window, 'pageshow', (event) => {
+      if (!(event as PageTransitionEvent).persisted) return;
+      visit = undefined;
+      apply();
     });
     ctx.onInvalidated(() => {
       browser.runtime.onMessage.removeListener(onMessage);
@@ -283,6 +380,8 @@ export default defineContentScript({
       style.remove();
       document.documentElement.removeAttribute(pagePathAttribute);
       removeOverlay?.();
+      clearClock();
+      clearTimeout(limitTimer);
     });
   },
 });

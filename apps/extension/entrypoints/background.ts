@@ -28,6 +28,11 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    const visit = handleVisitMessage(message, sender.tab?.id);
+    if (visit) {
+      void visit.then(sendResponse, () => sendResponse(undefined));
+      return true;
+    }
     if (isCloseTabRequest(message) && sender.tab?.id !== undefined) {
       void browser.tabs.remove(sender.tab.id);
       return;
@@ -37,5 +42,6 @@ export default defineBackground(() => {
     return true;
   });
 
+  watchVisits();
   linkDesktopApp();
 });

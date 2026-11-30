@@ -12,8 +12,8 @@ use crate::quotes::{MAX_OWN_QUOTES, OwnQuote};
 use crate::records::Record;
 use crate::satellites::{self, DONE_TASKS_SHOWN_MS, Satellite, SatelliteAction, SatelliteRecord, SatelliteState};
 use crate::session::{
-    EndReason, GateVisit, MAX_GOAL_LENGTH, Profile, Session, SessionGoal, SessionRecord, is_star_color,
-    starter_profiles, truncate,
+    EndReason, Gate, GateVisit, MAX_GOAL_LENGTH, Profile, SavedLink, Session, SessionGoal, SessionRecord, clean_name,
+    is_star_color, starter_profiles, truncate,
 };
 use crate::settings::Settings;
 use crate::sites::{self, SiteLevel, SiteRule, SiteSettings};
@@ -102,6 +102,9 @@ pub struct Snapshot {
     pub own_quotes: Vec<OwnQuote>,
     /// The last session's goal, between sessions, until "Did you do it?" is answered.
     pub goal_to_answer: Option<SessionGoal>,
+    /// What's set for sites outside any profile: taming all the time, time limits with no
+    /// session running, and parts of their pages picked to hide.
+    pub site_settings: Vec<SiteSettings>,
 }
 
 /// Everything logged between two times, for the weekly report. The window works the report
@@ -137,6 +140,9 @@ pub struct ProfileSummary {
     pub ask_goal: bool,
     /// The if-then plan its redirect page shows, or "" if it has none.
     pub plan: String,
+    /// Its redirect settings as saved, with the plan, for the window to fill in the defaults.
+    #[ts(type = "import('../types').Profile['redirect'] | null")]
+    pub redirect: Option<serde_json::Value>,
 }
 
 /// A name someone gave a constellation (PLAN §5). The constellations themselves are worked out
@@ -295,6 +301,7 @@ impl Engine {
                     star_color: p.star_color(),
                     ask_goal: p.asks_goal(),
                     plan: p.plan(),
+                    redirect: p.redirect(),
                 })
                 .collect(),
             deleted_star_colors: self
@@ -328,6 +335,7 @@ impl Engine {
             update_offered: self.update_offered.clone(),
             own_quotes: self.own_quotes.value.clone(),
             goal_to_answer: self.goal.clone().filter(|_| self.session().is_none()),
+            site_settings: self.site_settings.value.clone(),
         }
     }
 
@@ -868,6 +876,199 @@ impl Engine {
             },
             now,
         )
+    }
+
+    /// Saves an edit to the list of profiles made here.
+    fn edit_profiles(&mut self, edit: impl FnOnce(&mut Vec<Profile>) -> Result<()>, now: i64) -> Result<()> {
+        let mut profiles = self.profiles.value.clone();
+        edit(&mut profiles)?;
+        if profiles == self.profiles.value {
+            return Ok(());
+        }
+        self.save_profiles(
+            Synced {
+                value: profiles,
+                updated_at: now,
+            },
+            now,
+        )
+    }
+
+    /// Adds an empty profile at the end, every site allowed, with the star color the window
+    /// picked (one no other profile has, `newStarColor` in core). Returns its id.
+    pub fn add_profile(&mut self, name: &str, star_color: Option<&str>, now: i64) -> Result<String> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut profile = Profile {
+            id: id.clone(),
+            name: clean_name(name).unwrap_or_else(|| "New profile".into()),
+            rest: Map::new(),
+        };
+        profile.set_sites(&[]);
+        if let Some(color) = star_color.filter(|color| is_star_color(color)) {
+            profile.set_star_color(color);
+        }
+        self.edit_profiles(
+            |list| {
+                list.push(profile);
+                Ok(())
+            },
+            now,
+        )?;
+        Ok(id)
+    }
+
+    /// Copies a profile, right after it, as "Name copy". Returns the copy's id.
+    pub fn duplicate_profile(&mut self, profile_id: &str, now: i64) -> Result<String> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let copy_id = id.clone();
+        self.edit_profiles(
+            |list| {
+                let index = list
+                    .iter()
+                    .position(|p| p.id == profile_id)
+                    .ok_or(Error::UnknownProfile)?;
+                let mut copy = list[index].clone();
+                copy.id = copy_id;
+                copy.name = clean_name(&format!("{} copy", copy.name)).unwrap_or_else(|| "Copy".into());
+                list.insert(index + 1, copy);
+                Ok(())
+            },
+            now,
+        )?;
+        Ok(id)
+    }
+
+    /// Renames a profile. A blank name is ignored.
+    pub fn rename_profile(&mut self, profile_id: &str, name: &str, now: i64) -> Result<()> {
+        let Some(name) = clean_name(name) else { return Ok(()) };
+        self.edit_profiles(
+            |list| {
+                let profile = list
+                    .iter_mut()
+                    .find(|p| p.id == profile_id)
+                    .ok_or(Error::UnknownProfile)?;
+                profile.name = name;
+                Ok(())
+            },
+            now,
+        )
+    }
+
+    /// Moves a profile earlier (a negative offset) or later in the list, stopping at either end.
+    pub fn move_profile(&mut self, profile_id: &str, offset: i64, now: i64) -> Result<()> {
+        self.edit_profiles(
+            |list| {
+                let from = list
+                    .iter()
+                    .position(|p| p.id == profile_id)
+                    .ok_or(Error::UnknownProfile)?;
+                let last = list.len() as i64 - 1;
+                let to = (from as i64 + offset).clamp(0, last.max(0)) as usize;
+                let profile = list.remove(from);
+                list.insert(to, profile);
+                Ok(())
+            },
+            now,
+        )
+    }
+
+    /// Deletes profiles, all but the running session's. There's always one left: deleting every
+    /// profile does nothing.
+    pub fn delete_profiles(&mut self, profile_ids: &[String], now: i64) -> Result<()> {
+        let running = self.session().map(|s| s.profile_id.clone());
+        self.edit_profiles(
+            |list| {
+                let kept: Vec<Profile> = list
+                    .iter()
+                    .filter(|p| !profile_ids.contains(&p.id) || running.as_ref() == Some(&p.id))
+                    .cloned()
+                    .collect();
+                if !kept.is_empty() {
+                    *list = kept;
+                }
+                Ok(())
+            },
+            now,
+        )
+    }
+
+    /// Puts the starter profiles back the way they shipped, keeping the user's own profiles.
+    /// While a Hard session runs, its own profile is left as it is, since that could loosen it.
+    pub fn reset_starter_profiles(&mut self, now: i64) -> Result<()> {
+        let hard = self
+            .session()
+            .filter(|s| s.lock(now) == Some(Strictness::Hard))
+            .map(|s| s.profile_id.clone());
+        self.edit_profiles(
+            |list| {
+                let starters = starter_profiles();
+                for profile in list.iter_mut() {
+                    if let Some(starter) = starters.iter().find(|s| s.id == profile.id)
+                        && hard.as_ref() != Some(&profile.id)
+                    {
+                        *profile = starter.clone();
+                    }
+                }
+                for starter in starters {
+                    if !list.iter().any(|p| p.id == starter.id) {
+                        list.push(starter);
+                    }
+                }
+                Ok(())
+            },
+            now,
+        )
+    }
+
+    /// Changes how a profile's redirect page lets you through (the wait, a reason, the pass and
+    /// what happens when it runs out) and the links it offers. The plan is set on its own.
+    pub fn set_profile_redirect(
+        &mut self,
+        profile_id: &str,
+        gate: Gate,
+        links: Vec<SavedLink>,
+        now: i64,
+    ) -> Result<()> {
+        self.edit_profiles(
+            |list| {
+                let profile = list
+                    .iter_mut()
+                    .find(|p| p.id == profile_id)
+                    .ok_or(Error::UnknownProfile)?;
+                profile.set_redirect(gate, links);
+                Ok(())
+            },
+            now,
+        )
+    }
+
+    /// Changes what's set for sites outside any profile, from the window. While a Hard session
+    /// runs, no hidden part is shown again, as in the extension.
+    pub fn set_site_settings(&mut self, settings: Vec<SiteSettings>, now: i64) -> Result<()> {
+        let settings = sites::tidy_settings(settings);
+        let hard = self.session().and_then(|s| s.lock(now)) == Some(Strictness::Hard);
+        let shown_again = self.site_settings.value.iter().any(|before| {
+            let after = settings.iter().find(|s| s.recipe_id == before.recipe_id);
+            before.hidden.iter().flatten().any(|part| {
+                !after
+                    .and_then(|s| s.hidden.as_ref())
+                    .is_some_and(|hidden| hidden.iter().any(|p| p.selector == part.selector))
+            })
+        });
+        if hard && shown_again {
+            return Err(Error::Locked);
+        }
+        if settings == self.site_settings.value {
+            return Ok(());
+        }
+        let synced = Synced {
+            value: settings,
+            // Newer than any copy the extension has, so it takes this one.
+            updated_at: now.max(self.site_settings.updated_at + 1),
+        };
+        self.store.save(SITE_SETTINGS, &synced)?;
+        self.site_settings = synced;
+        Ok(())
     }
 
     /// Sets the running session's goal. An empty one clears it.
@@ -2595,6 +2796,124 @@ mod tests {
         assert!(visits[1].1.continued);
     }
 
+    #[test]
+    fn adds_copies_renames_moves_and_deletes_profiles() {
+        let mut engine = engine();
+        let id = engine.add_profile("  Reading  ", Some("#ABCDEF"), 1).unwrap();
+        let added = engine.profile(&id).unwrap();
+        assert_eq!(added.name, "Reading");
+        assert_eq!(added.star_color().as_deref(), Some("#abcdef"));
+        assert!(added.sites().is_empty());
+
+        let copy = engine.duplicate_profile("writing", 2).unwrap();
+        let ids = profile_ids(&engine);
+        let at = ids.iter().position(|p| p == "writing").unwrap();
+        assert_eq!(ids[at + 1], copy);
+        assert_eq!(engine.profile(&copy).unwrap().name, "Writing copy");
+        assert_eq!(
+            engine.profile(&copy).unwrap().sites(),
+            engine.profile("writing").unwrap().sites()
+        );
+
+        engine.rename_profile(&copy, "Drafts", 3).unwrap();
+        engine.rename_profile(&copy, "   ", 3).unwrap();
+        assert_eq!(engine.profile(&copy).unwrap().name, "Drafts");
+        assert!(matches!(
+            engine.rename_profile("nope", "X", 3),
+            Err(Error::UnknownProfile)
+        ));
+
+        engine.move_profile(&id, -100, 4).unwrap();
+        assert_eq!(profile_ids(&engine)[0], id);
+        engine.move_profile(&id, 1, 5).unwrap();
+        assert_eq!(profile_ids(&engine)[1], id);
+
+        engine.delete_profiles(&[id.clone(), copy.clone()], 6).unwrap();
+        assert!(engine.profile(&id).is_none() && engine.profile(&copy).is_none());
+        // One is always left.
+        let all = profile_ids(&engine);
+        engine.delete_profiles(&all, 7).unwrap();
+        assert_eq!(profile_ids(&engine), all);
+    }
+
+    #[test]
+    fn keeps_the_running_session_s_profile_when_deleting() {
+        let mut engine = engine_with_session("writing", MIN);
+        engine
+            .delete_profiles(&["writing".into(), "wind-down".into()], 2 * MIN)
+            .unwrap();
+        assert!(engine.profile("writing").is_some());
+        assert!(engine.profile("wind-down").is_none());
+    }
+
+    #[test]
+    fn resets_the_starter_profiles_but_not_a_hard_session_s() {
+        let mut engine = hard_engine();
+        engine.rename_profile("writing", "Mine", 2).unwrap();
+        engine.rename_profile("deep-work", "Mine too", 2).unwrap();
+        engine.delete_profiles(&["wind-down".into()], 2).unwrap();
+        engine.start_session("deep-work", MIN).unwrap();
+        engine.reset_starter_profiles(2 * MIN).unwrap();
+        assert_eq!(engine.profile("writing").unwrap().name, "Writing");
+        assert!(engine.profile("wind-down").is_some());
+        assert_eq!(engine.profile("deep-work").unwrap().name, "Mine too");
+    }
+
+    #[test]
+    fn sets_site_settings_but_never_shows_a_part_again_during_a_hard_session() {
+        let part = |selector: &str| crate::sites::HiddenPart {
+            selector: selector.into(),
+            label: "A part".into(),
+        };
+        let reddit = |hidden: Vec<crate::sites::HiddenPart>| SiteSettings {
+            recipe_id: "reddit".into(),
+            hidden: Some(hidden),
+            all_the_time: Some(true),
+            toggles: None,
+            limit: Some(crate::sites::VisitLimit {
+                minutes: 2,
+                break_minutes: None,
+            }),
+        };
+        let mut engine = hard_engine();
+        engine
+            .set_site_settings(vec![reddit(vec![part("aside"), part("nav")])], 1)
+            .unwrap();
+        assert_eq!(engine.snapshot(1).site_settings[0].limit.unwrap().minutes, 2);
+        let before = engine.site_settings().updated_at;
+
+        engine.start_session("deep-work", MIN).unwrap();
+        assert!(matches!(
+            engine.set_site_settings(vec![reddit(vec![part("aside")])], 2 * MIN),
+            Err(Error::Locked)
+        ));
+        engine
+            .set_site_settings(vec![reddit(vec![part("aside"), part("nav"), part("footer")])], 2 * MIN)
+            .unwrap();
+        assert!(engine.site_settings().updated_at > before);
+        assert_eq!(engine.site_settings().value[0].hidden.as_ref().unwrap().len(), 3);
+    }
+
+    #[test]
+    fn sets_the_redirect_page_and_shows_it_in_the_snapshot() {
+        let mut engine = engine();
+        engine.set_profile_plan("deep-work", "Write first", 1).unwrap();
+        let gate: Gate = serde_json::from_value(serde_json::json!({
+            "requireReason": true,
+            "wait": { "mode": "fixed", "seconds": 30 },
+            "passMinutes": 10,
+            "onPassExpiry": "nothing",
+        }))
+        .unwrap();
+        engine.set_profile_redirect("deep-work", gate, vec![], 2).unwrap();
+        let snapshot = engine.snapshot(2);
+        let deep_work = snapshot.profiles.iter().find(|p| p.id == "deep-work").unwrap();
+        let redirect = deep_work.redirect.as_ref().unwrap();
+        assert_eq!(redirect["plan"], "Write first");
+        assert_eq!(redirect["gate"]["passMinutes"], 10);
+        assert_eq!(redirect["links"], serde_json::json!([]));
+    }
+
     /// An engine with Deep Work set to a 50-minute Hard timer.
     fn hard_engine() -> Engine {
         let mut engine = engine();
@@ -2737,6 +3056,7 @@ mod tests {
             level,
             toggles: None,
             paths: None,
+            limit: None,
         };
         let mut engine = hard_engine();
         let docs = vec![site("site:docs.com", Allowed)];

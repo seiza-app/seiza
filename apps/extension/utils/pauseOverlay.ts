@@ -1,5 +1,6 @@
 // A cover over a tab on a redirected site that's still open after its pass ran out, or
-// that was open before the session started, and over any open tab on a restricted site. It lives in a shadow root so the
+// that was open before the session started, over any open tab on a restricted site, and over a
+// tab whose visit ran past its time limit (visitLimit.ts). It lives in a shadow root so the
 // site's styles can't change it (shadowHost.ts).
 
 const css = `
@@ -72,11 +73,21 @@ button:focus-visible { outline: 1px solid #cfe0ff; outline-offset: 2px; }
 
 export interface PauseOverlayOptions {
   siteName: string;
-  profileName: string;
-  /** Why the tab is covered: its pass ran out, it was open before the session, or the site is restricted. */
-  reason: 'expired' | 'open-before' | 'restricted';
+  /** The running session's profile. None for a time limit with no session running. */
+  profileName?: string;
+  /**
+   * Why the tab is covered: its pass ran out, it was open before the session, the site is
+   * restricted, the visit's time is up, or the site is on a break after one.
+   */
+  reason: 'expired' | 'open-before' | 'restricted' | 'time-up' | 'break';
+  /** The visit's minutes, for 'time-up'. */
+  minutes?: number;
+  /** When the break ends, for 'break'. */
+  until?: number;
   /** Leave out for restricted sites, which have no way through. */
   onStillNeed?: () => void;
+  /** Back to the page before, when there is one. */
+  onBack?: () => void;
   onClose: () => void;
 }
 
@@ -93,6 +104,14 @@ const copy = {
     title: `${o.siteName} is off for now`,
     body: `It's restricted during ${o.profileName} and will be back when the session ends.`,
   }),
+  'time-up': (o: PauseOverlayOptions) => ({
+    title: `Your ${o.minutes} min on ${o.siteName} are up`,
+    body: 'This tab stays locked. Leave and come back for another visit.',
+  }),
+  break: (o: PauseOverlayOptions) => ({
+    title: `${o.siteName} is on a break`,
+    body: `It opens again at ${new Date(o.until ?? Date.now()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`,
+  }),
 };
 
 /** Covers the page and pauses any media. Returns a function that removes the cover. */
@@ -108,7 +127,7 @@ export function showPauseOverlay(options: PauseOverlayOptions): () => void {
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-labelledby', 'title');
 
-  const brand = element('p', 'brand', `Seiza · ${options.profileName}`);
+  const brand = element('p', 'brand', options.profileName ? `Seiza · ${options.profileName}` : 'Seiza');
   brand.prepend(element('span', 'star', '✦ '));
   const text = copy[options.reason](options);
   const title = element('h1', '', text.title);
@@ -118,6 +137,11 @@ export function showPauseOverlay(options: PauseOverlayOptions): () => void {
   const close = element('button', 'close', 'Close tab');
   close.addEventListener('click', options.onClose);
   const actions = element('div', 'actions');
+  if (options.onBack) {
+    const back = element('button', 'still', 'Go back');
+    back.addEventListener('click', options.onBack);
+    actions.append(back);
+  }
   if (options.onStillNeed) {
     const still = element('button', 'still', 'Still need it');
     still.addEventListener('click', options.onStillNeed);

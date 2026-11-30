@@ -1,6 +1,7 @@
 import { otherSitesLevel } from './profiles';
 import { findRecipe } from './recipe';
 import type { OtherSitesLevel, Profile, SiteLevel, SiteRecipe, SiteSettings } from './types';
+import { limitLooser } from './visitLimit';
 
 // Sites people add themselves, beyond the built-in recipes: any site, by its address. Each is
 // kept in the profile like any other site, with the address in its id ("site:example.com"), so
@@ -146,9 +147,9 @@ export type SiteList = Pick<Profile, 'sites' | 'otherSites'>;
 /**
  * Whether `after` lets through anything `before` kept away: a site or page at a looser level, one
  * taken off (so it's treated like every other site), one added at a looser level than every
- * other site, or every other site loosened. A new page rule can't be looser than anything
- * already set on its site. Not allowed during a Hard session (the desktop app checks the same in
- * sites.rs).
+ * other site, every other site loosened, or a site's time limit loosened. A new page rule can't
+ * be looser than anything already set on its site. Not allowed during a Hard session (the desktop
+ * app checks the same in sites.rs).
  */
 export function sitesLooser(before: SiteList, after: SiteList): boolean {
   const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -174,6 +175,8 @@ export function sitesLooser(before: SiteList, after: SiteList): boolean {
     const newPageLooser = pages.some(
       (page) => !oldPages.some((p) => samePath(p.path, page.path)) && isLooser(page.level, strictest),
     );
-    return pageLoosened || newPageLooser;
+    // A limit only counts while some of the site is open (allowed or tamed).
+    const open = [level, ...pages.map((page) => page.level)].some((l) => !isLooser('tamed', l));
+    return pageLoosened || newPageLooser || (open && limitLooser(old.limit, kept?.limit));
   });
 }

@@ -9,9 +9,9 @@ use crate::blocker::BlockerStatus;
 use crate::engine::{Activity, ConstellationName, SkyState, Snapshot};
 use crate::error::{Error, Result};
 use crate::satellites::SatelliteAction;
-use crate::session::{EndReason, GateVisit, SessionRecord};
+use crate::session::{EndReason, Gate, GateVisit, SavedLink, SessionRecord};
 use crate::settings::Settings;
-use crate::sites::{SiteLevel, SiteRule};
+use crate::sites::{SiteLevel, SiteRule, SiteSettings};
 use crate::sync::setup::{PairingState, SyncDevice, SyncStatus};
 use crate::timer::{Strictness, TimerSettings};
 use crate::updates::UpdateStatus;
@@ -128,6 +128,70 @@ pub fn set_profile_sites(
     other_sites: SiteLevel,
 ) -> Result<()> {
     crate::engine(&app).set_profile_sites(&profile_id, sites, other_sites, crate::now_ms())?;
+    crate::changed(&app);
+    Ok(())
+}
+
+/// Adds an empty profile, with every site allowed, and returns its id.
+#[tauri::command]
+pub fn add_profile(app: AppHandle, name: String, star_color: Option<String>) -> Result<String> {
+    let id = crate::engine(&app).add_profile(&name, star_color.as_deref(), crate::now_ms())?;
+    crate::changed(&app);
+    Ok(id)
+}
+
+/// Copies a profile and returns the copy's id.
+#[tauri::command]
+pub fn duplicate_profile(app: AppHandle, profile_id: String) -> Result<String> {
+    let id = crate::engine(&app).duplicate_profile(&profile_id, crate::now_ms())?;
+    crate::changed(&app);
+    Ok(id)
+}
+
+#[tauri::command]
+pub fn rename_profile(app: AppHandle, profile_id: String, name: String) -> Result<()> {
+    crate::engine(&app).rename_profile(&profile_id, &name, crate::now_ms())?;
+    crate::changed(&app);
+    Ok(())
+}
+
+/// Moves a profile earlier (-1) or later (1) in the list.
+#[tauri::command]
+pub fn move_profile(app: AppHandle, profile_id: String, offset: i64) -> Result<()> {
+    crate::engine(&app).move_profile(&profile_id, offset, crate::now_ms())?;
+    crate::changed(&app);
+    Ok(())
+}
+
+/// Deletes profiles, skipping the running session's, and always keeping one.
+#[tauri::command]
+pub fn delete_profiles(app: AppHandle, profile_ids: Vec<String>) -> Result<()> {
+    crate::engine(&app).delete_profiles(&profile_ids, crate::now_ms())?;
+    crate::changed(&app);
+    Ok(())
+}
+
+/// Puts the starter profiles back the way they shipped. The user's own are kept.
+#[tauri::command]
+pub fn reset_starter_profiles(app: AppHandle) -> Result<()> {
+    crate::engine(&app).reset_starter_profiles(crate::now_ms())?;
+    crate::changed(&app);
+    Ok(())
+}
+
+/// Changes a profile's redirect page: the wait, a reason, the pass, and the links it offers.
+#[tauri::command]
+pub fn set_profile_redirect(app: AppHandle, profile_id: String, gate: Gate, links: Vec<SavedLink>) -> Result<()> {
+    crate::engine(&app).set_profile_redirect(&profile_id, gate, links, crate::now_ms())?;
+    crate::changed(&app);
+    Ok(())
+}
+
+/// Changes what's set for sites outside any profile: taming all the time, time limits with no
+/// session running, and hidden parts shown again.
+#[tauri::command]
+pub fn set_site_settings(app: AppHandle, settings: Vec<SiteSettings>) -> Result<()> {
+    crate::engine(&app).set_site_settings(settings, crate::now_ms())?;
     crate::changed(&app);
     Ok(())
 }

@@ -1,12 +1,14 @@
 import { isSafeSelector } from './recipe';
 import { cutChars } from './text';
-import type { HiddenPart, SiteSettings } from './types';
+import type { HiddenPart, SiteSettings, VisitLimit } from './types';
+import { tidyLimit } from './visitLimit';
 
 // What's set for a site outside any profile (Rust: SiteSettings in sites.rs), kept by the
 // extension and synced with the app:
 // - the parts of its page picked to hide with the element picker, hidden whenever the site is
 //   tamed, in any profile's session or all the time, so they're picked once for every case;
-// - whether it's tamed all the time, even with no session running, with toggles of its own.
+// - whether it's tamed all the time, even with no session running, with toggles of its own;
+// - a time limit on each visit while no session is running (visitLimit.ts).
 
 /** Most parts of a page one site can have hidden, and the longest selector and name for one. */
 export const maxHiddenParts = 50;
@@ -59,6 +61,16 @@ export function withAllTheTimeToggle(
   return withSite(list, recipeId, (site) => ({ ...site, toggles: { ...site.toggles, [toggleId]: value } }));
 }
 
+/** Sets a time limit on each visit while no session is running, or takes it off (undefined). */
+export function withAllTheTimeLimit(
+  list: readonly SiteSettings[],
+  recipeId: string,
+  limit: VisitLimit | undefined,
+): SiteSettings[] {
+  const tidied = tidyLimit(limit);
+  return withSite(list, recipeId, ({ limit: _previous, ...rest }) => (tidied ? { ...rest, limit: tidied } : rest));
+}
+
 /**
  * Applies a change to one site's settings, adding them if there aren't any. A site left with
  * nothing set is dropped, so the list only holds sites that have something.
@@ -72,5 +84,5 @@ function withSite(
   const all = exists ? list : [...list, { recipeId }];
   return all
     .map((site) => (site.recipeId === recipeId ? change(site) : site))
-    .filter((site) => site.hidden?.length || site.allTheTime || Object.keys(site.toggles ?? {}).length);
+    .filter((site) => site.hidden?.length || site.allTheTime || site.limit || Object.keys(site.toggles ?? {}).length);
 }

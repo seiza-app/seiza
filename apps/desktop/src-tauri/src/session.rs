@@ -12,6 +12,103 @@ pub const MAX_PLAN_LENGTH: usize = 140;
 /// The longest session goal, in characters.
 pub const MAX_GOAL_LENGTH: usize = 140;
 
+/// The longest profile name, in characters, the same as `maxProfileNameLength` in core's edits.ts.
+pub const MAX_NAME_LENGTH: usize = 40;
+
+/// A profile's name as it's kept: trimmed, with runs of spaces made one, and cut to length. None
+/// for a blank one.
+pub fn clean_name(name: &str) -> Option<String> {
+    let mut name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    truncate(&mut name, MAX_NAME_LENGTH);
+    let name = name.trim_end().to_owned();
+    (!name.is_empty()).then_some(name)
+}
+
+/// How a profile's redirect page lets you through (`GateSettings` in core's types.ts), as the
+/// window sets it. Numbers are kept in the same ranges as core's settings.ts.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Gate {
+    pub require_reason: bool,
+    pub wait: GateWait,
+    pub pass_minutes: u32,
+    pub on_pass_expiry: PassExpiry,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum GateWait {
+    Fixed {
+        seconds: u32,
+    },
+    Escalating {
+        start_seconds: u32,
+        step_seconds: u32,
+        max_seconds: u32,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PassExpiry {
+    Nothing,
+    Pause,
+    Redirect,
+}
+
+/// A link the redirect page offers, to somewhere better to be.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SavedLink {
+    pub id: String,
+    pub title: String,
+    pub url: String,
+}
+
+const MAX_WAIT_SECONDS: u32 = 600;
+const MAX_PASS_MINUTES: u32 = 120;
+const MAX_LINKS: usize = 50;
+const MAX_LINK_TITLE: usize = 100;
+const MAX_LINK_URL: usize = 2_000;
+
+impl Gate {
+    fn clamped(mut self) -> Self {
+        let wait = |seconds: u32| seconds.min(MAX_WAIT_SECONDS);
+        self.pass_minutes = self.pass_minutes.clamp(1, MAX_PASS_MINUTES);
+        self.wait = match self.wait {
+            GateWait::Fixed { seconds } => GateWait::Fixed { seconds: wait(seconds) },
+            GateWait::Escalating {
+                start_seconds,
+                step_seconds,
+                max_seconds,
+            } => GateWait::Escalating {
+                start_seconds: wait(start_seconds),
+                step_seconds: wait(step_seconds),
+                max_seconds: wait(max_seconds).max(wait(start_seconds)),
+            },
+        };
+        self
+    }
+}
+
+/// Links worth keeping: web addresses only, with a name and id of a sensible length.
+fn tidy_links(links: Vec<SavedLink>) -> Vec<SavedLink> {
+    let web = |url: &str| {
+        let lower = url.to_ascii_lowercase();
+        (lower.starts_with("https://") || lower.starts_with("http://")) && url.len() <= MAX_LINK_URL
+    };
+    let mut links: Vec<SavedLink> = links
+        .into_iter()
+        .filter(|link| web(&link.url) && !link.id.is_empty() && link.id.len() <= 64)
+        .map(|mut link| {
+            link.title = link.title.trim().to_owned();
+            truncate(&mut link.title, MAX_LINK_TITLE);
+            link
+        })
+        .collect();
+    links.truncate(MAX_LINKS);
+    links
+}
+
 /// A profile, as the extension saves it. The app only reads a few fields; everything else
 /// (site levels, redirect settings) is kept as it is, so nothing is lost when it's saved back.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -125,6 +222,22 @@ impl Profile {
             *redirect = Value::Object(Map::new());
         }
         redirect["plan"] = plan.into();
+    }
+
+    /// Its redirect settings as saved (the wait, links and plan), for the window, which fills in
+    /// the defaults (`redirectSettingsFor` in core's settings.ts).
+    pub fn redirect(&self) -> Option<Value> {
+        self.rest.get("redirect").filter(|value| value.is_object()).cloned()
+    }
+
+    /// Changes how the redirect page lets you through and the links it offers, keeping the plan.
+    pub fn set_redirect(&mut self, gate: Gate, links: Vec<SavedLink>) {
+        let redirect = self.rest.entry("redirect").or_insert_with(|| Value::Object(Map::new()));
+        if !redirect.is_object() {
+            *redirect = Value::Object(Map::new());
+        }
+        redirect["gate"] = serde_json::to_value(gate.clamped()).expect("gate settings serialize");
+        redirect["links"] = serde_json::to_value(tidy_links(links)).expect("links serialize");
     }
 
     /// Whether starting one of its sessions in the window asks for a goal first (PLAN §7). Off
@@ -429,6 +542,52 @@ mod tests {
         let no_sites: Profile = serde_json::from_value(json!({ "id": "p", "name": "P" })).unwrap();
         assert!(!no_sites.tames_sites());
         assert!(starter_profiles().iter().all(Profile::tames_sites));
+    }
+
+    #[test]
+    fn names_are_tidied_and_blank_ones_dropped() {
+        assert_eq!(clean_name("  Deep   work \n"), Some("Deep work".into()));
+        assert_eq!(clean_name("   "), None);
+        assert_eq!(clean_name(&"é".repeat(60)).unwrap().chars().count(), MAX_NAME_LENGTH);
+    }
+
+    #[test]
+    fn sets_the_redirect_page_and_keeps_the_plan() {
+        let mut profile: Profile =
+            serde_json::from_value(json!({ "id": "p", "name": "P", "redirect": { "plan": "Write first" } })).unwrap();
+        let gate: Gate = serde_json::from_value(json!({
+            "requireReason": true,
+            "wait": { "mode": "escalating", "startSeconds": 30, "stepSeconds": 900, "maxSeconds": 10 },
+            "passMinutes": 0,
+            "onPassExpiry": "redirect",
+        }))
+        .unwrap();
+        let links = vec![
+            SavedLink {
+                id: "a".into(),
+                title: "  Draft ".into(),
+                url: "https://docs.example.com/d".into(),
+            },
+            SavedLink {
+                id: "b".into(),
+                title: "Bad".into(),
+                url: "javascript:alert(1)".into(),
+            },
+        ];
+        profile.set_redirect(gate, links);
+        assert_eq!(
+            profile.rest["redirect"],
+            json!({
+                "plan": "Write first",
+                "gate": {
+                    "requireReason": true,
+                    "wait": { "mode": "escalating", "startSeconds": 30, "stepSeconds": 600, "maxSeconds": 30 },
+                    "passMinutes": 1,
+                    "onPassExpiry": "redirect",
+                },
+                "links": [{ "id": "a", "title": "Draft", "url": "https://docs.example.com/d" }],
+            })
+        );
     }
 
     #[test]
