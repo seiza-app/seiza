@@ -91,7 +91,7 @@ function start(profile: Profile) {
     </header>
 
     <section v-if="session" class="card active" :style="{ '--c': color(activeProfile) }">
-      <p class="mono label">Locked in</p>
+      <p class="mono label">In a session</p>
       <h2 class="name"><span class="dot" aria-hidden="true" />{{ activeProfile?.name ?? 'Unknown profile' }}</h2>
       <p class="elapsed" :class="{ done: elapsed.startsWith('Done') }">{{ elapsed }}</p>
       <EndEarly v-if="endingEarly && lock" :lock="lock" @end="endSession()" @cancel="endingEarly = false" />

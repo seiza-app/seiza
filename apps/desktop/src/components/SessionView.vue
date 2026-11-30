@@ -71,7 +71,7 @@ const lockHelp = computed(() => {
 
 <template>
   <section class="card session" :class="{ ending: endingEarly && lock }" :style="{ '--c': color }">
-    <p class="mono kicker">Locked in</p>
+    <p class="mono kicker">In a session</p>
     <h2 class="head"><span class="dot" aria-hidden="true" />{{ session.profileName }}</h2>
     <p class="clock" :class="{ done: status.state === 'done' }">{{ clock }}</p>
     <div v-if="minutes > 0" class="ruler" aria-hidden="true">

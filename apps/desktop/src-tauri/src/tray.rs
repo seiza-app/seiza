@@ -47,7 +47,7 @@ fn menu(app: &AppHandle, snapshot: &Snapshot) -> tauri::Result<Menu<Wry>> {
     }
     builder = match &snapshot.session {
         Some(session) => builder
-            .item(&disabled(app, &format!("Locked in · {}", session.profile_name))?)
+            .item(&disabled(app, &format!("In a session · {}", session.profile_name))?)
             .text("end", "End session"),
         None => {
             builder = builder.item(&disabled(app, "Start a session")?);

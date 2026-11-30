@@ -13,7 +13,7 @@ import SatellitesView from './SatellitesView.vue';
 import SessionView from './SessionView.vue';
 import Unfold from './Unfold.vue';
 
-// The home page (PLAN §5): the sky, with the profiles along the bottom to lock in with, the
+// The home page (PLAN §5): the sky, with the profiles along the bottom to start a session with, the
 // running session floating over it, and satellites, in the Observatory HUD's hairline frames and
 // small readouts (PLAN Phase 5). Explore clears everything away so the sky
 // is on its own; it all drifts toward you as it fades, and comes back the same way.
@@ -34,7 +34,7 @@ const props = defineProps<{
   starCount: number;
   /** The profile of the session started last, which Start opens on. */
   lastProfileId?: string;
-  /** What the top of the page shows: the date, a quote for the day, time locked in today, and the streak running now. */
+  /** What the top of the page shows: the date, a quote for the day, time in sessions today, and the streak running now. */
   glance: { date: string; quote?: { text: string; author?: string }; lockedInMs: number; streak: number };
   stardust: number;
   /** For Explore's readouts: how many weeks and planets there are, how far in it's zoomed, and the
@@ -127,7 +127,7 @@ watch(
             </figure>
           </Unfold>
           <p class="glance mono">
-            <span title="Time locked in today, including any past the timer"
+            <span title="Time in sessions today, including any past the timer"
               >Today <b>{{ formatDuration(glance.lockedInMs) }}</b></span
             >
             <span v-if="glance.streak >= 2" title="Days in a row with a star">
