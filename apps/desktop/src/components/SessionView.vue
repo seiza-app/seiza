@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { endLock, formatClock, timerStatus, type ActiveSession, type Strictness } from '@lock-in/core';
+import { endLock, formatClock, timerStatus, type ActiveSession } from '@lock-in/core';
 import { computed, ref } from 'vue';
 import { useNow } from '../app';
 import EndEarly from './EndEarly.vue';
 
-// The running session over the clear sky, as an instrument readout (PLAN Phase 5): a big clock
-// over a ruler from 0 to the timer's length with a marker at now, and End early with a line on
-// what the profile's strictness will ask.
+// The running session over the clear sky, as an instrument readout (PLAN Phase 5): the profile's
+// name by its glowing star, a big clock over a ruler from 0 to the timer's length with a marker
+// at now, and End early with a line on what ending early will ask.
 const props = defineProps<{ session: ActiveSession; passesLeft: number; color: string }>();
 const emit = defineEmits<{ end: []; pass: [] }>();
 
@@ -57,25 +57,22 @@ const marks = computed(() => {
   return [...list, minutes.value];
 });
 
-const strictnessName: Record<Strictness, string> = { gentle: 'Gentle', medium: 'Medium', hard: 'Hard' };
 const lockHelp = computed(() => {
   const until = `before ${length.value}`;
-  if (lock.value === 'gentle') return `Gentle: ending ${until} asks you to pause a moment first.`;
-  if (lock.value === 'medium') return `Medium: ending ${until} asks you to type some random text first.`;
+  if (lock.value === 'gentle') return `Ending ${until} asks you to pause a moment first.`;
+  if (lock.value === 'medium') return `Ending ${until} asks you to type some random text first.`;
   if (lock.value === 'hard')
     return props.passesLeft > 0
-      ? `Hard: it can't end ${until} without an emergency pass.`
-      : `Hard: it can't end ${until}, and there are no emergency passes left this week.`;
+      ? `It can't end ${until} without an emergency pass.`
+      : `It can't end ${until}, and there are no emergency passes left this week.`;
   return '';
 });
 </script>
 
 <template>
-  <section class="card session" :style="{ '--c': color }">
-    <p class="mono head">
-      <span class="dot" aria-hidden="true" />Locked in — <b>{{ session.profileName }}</b>
-      <template v-if="session.timer && minutes > 0"> · {{ strictnessName[session.timer.strictness] }}</template>
-    </p>
+  <section class="card session" :class="{ ending: endingEarly && lock }" :style="{ '--c': color }">
+    <p class="mono kicker">Locked in</p>
+    <h2 class="head"><span class="dot" aria-hidden="true" />{{ session.profileName }}</h2>
     <p class="clock" :class="{ done: status.state === 'done' }">{{ clock }}</p>
     <div v-if="minutes > 0" class="ruler" aria-hidden="true">
       <div
@@ -88,8 +85,8 @@ const lockHelp = computed(() => {
         <span v-for="mark in marks" :key="mark" :style="{ left: `${(mark / minutes) * 100}%` }">{{ mark }}</span>
       </div>
     </div>
-    <p v-if="session.goal" class="goal"><span class="mono">Goal ·</span> {{ session.goal }}</p>
-    <p class="mono">
+    <p v-if="session.goal" class="goal"><span class="mono">Goal</span> {{ session.goal }}</p>
+    <p class="mono detail">
       {{ detail }} · Started <b>{{ started }}</b>
     </p>
     <EndEarly
@@ -147,14 +144,24 @@ p {
   margin: 0;
 }
 
+.kicker {
+  color: var(--faint);
+}
+
+/* The profile's name in the logbook's italic, by its star, which breathes while it runs. */
 .head {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 7px;
+  gap: 9px;
+  margin: 2px 0 0;
+  font: italic 400 20px var(--serif);
 }
 
 .head .dot {
+  box-shadow:
+    0 0 4px 1px var(--c),
+    0 0 12px 3px color-mix(in srgb, var(--c) 45%, transparent);
   animation: breathe 4s ease-in-out infinite;
 }
 
@@ -182,6 +189,19 @@ p {
   font-size: 40px;
 }
 
+/* Ending early folds the ruler and the times away and shrinks the clock, so the choice fits in
+   the window above the satellites. */
+.ending .clock {
+  margin: 2px 0 10px;
+  font-size: 40px;
+}
+
+.ending .kicker,
+.ending .ruler,
+.ending .detail {
+  display: none;
+}
+
 /* What the session is for, if it was given a goal. */
 .goal {
   margin: 0 8px 8px;
@@ -190,6 +210,7 @@ p {
 }
 
 .goal .mono {
+  margin-right: 4px;
   color: var(--c);
 }
 
@@ -249,7 +270,7 @@ p {
 }
 
 .end-early {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {

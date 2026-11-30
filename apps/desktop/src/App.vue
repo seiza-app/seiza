@@ -761,8 +761,9 @@ h1 {
    another glow. */
 .here {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  /* From the top of the bar down over its bottom line, so the light reaches the star on it. */
+  top: 0;
+  bottom: -1px;
   left: 0;
   border-radius: 3px;
   background: radial-gradient(
@@ -778,7 +779,7 @@ h1 {
 .here::after {
   content: '';
   position: absolute;
-  bottom: -1px;
+  bottom: -1.5px;
   left: 50%;
   width: 4px;
   height: 4px;
