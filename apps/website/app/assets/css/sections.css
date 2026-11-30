@@ -133,31 +133,14 @@ h2.reveal {
 }
 
 /*
- * Glass frames that tilt a little under the pointer. Only the frame and its sheen tilt (they're
- * the ::before and ::after layers); the text stays flat, so it stays sharp.
+ * Glass: a reading panel a little darker than the sky, with a lit top edge and a soft sheen from
+ * above, so its words read easily over the planets and nebulae. It stays still under the
+ * pointer, since only what you can click answers it.
  */
-.glass {
-  --rx: 0deg;
-  --ry: 0deg;
-  --mx: 50%;
-  --my: 50%;
-  --sheen: 0;
-}
-
-.glass::before,
-.glass::after {
-  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition:
-    transform 700ms var(--ease),
-    opacity 500ms,
-    border-color 400ms,
-    background-color 400ms;
-}
-
 .glass::before {
   background-color: rgb(8 11 22 / 0.82);
   box-shadow:
-    inset 0 1px 0 rgb(220 228 255 / 0.12),
+    inset 0 1px 0 rgb(220 228 255 / 0.1),
     0 18px 40px rgb(0 0 0 / 0.35);
 }
 
@@ -168,17 +151,5 @@ h2.reveal {
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  opacity: var(--sheen);
-  background:
-    radial-gradient(520px circle at var(--mx) var(--my), rgb(220 228 255 / 0.08), transparent 60%),
-    linear-gradient(180deg, rgb(220 228 255 / 0.05), transparent 140px);
-}
-
-.glass.tilting::before,
-.glass.tilting::after {
-  transition-duration: 160ms, 500ms, 400ms, 400ms;
-}
-
-.glass:hover {
-  --t: var(--tick-bright);
+  background: linear-gradient(180deg, rgb(220 228 255 / 0.04), transparent 140px);
 }

@@ -119,53 +119,6 @@ function queueScroll() {
 
 let seen: IntersectionObserver | null = null;
 
-// ── Glass that tilts under the pointer (only the glass layer, so the text stays crisp) ──
-
-const tilting = new WeakSet<HTMLElement>();
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-
-function attachTilt(card: HTMLElement) {
-  if (tilting.has(card)) return;
-  tilting.add(card);
-  let box: DOMRect | null = null;
-  let frame = 0;
-  let px = 0;
-  let py = 0;
-  card.addEventListener('pointerenter', () => {
-    box = card.getBoundingClientRect();
-    card.classList.add('tilting');
-    card.style.setProperty('--sheen', '1');
-  });
-  card.addEventListener(
-    'pointermove',
-    (event) => {
-      px = event.clientX;
-      py = event.clientY;
-      if (frame || !box) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (!box) return;
-        const x = clamp((px - box.left) / box.width);
-        const y = clamp((py - box.top) / box.height);
-        // Big frames tilt less, so their far edge doesn't swing far.
-        const max = Math.min(4, 1600 / Math.max(box.width, box.height));
-        card.style.setProperty('--ry', `${((x - 0.5) * max).toFixed(2)}deg`);
-        card.style.setProperty('--rx', `${((0.5 - y) * max).toFixed(2)}deg`);
-        card.style.setProperty('--mx', `${(x * 100).toFixed(1)}%`);
-        card.style.setProperty('--my', `${(y * 100).toFixed(1)}%`);
-      });
-    },
-    { passive: true },
-  );
-  card.addEventListener('pointerleave', () => {
-    box = null;
-    card.classList.remove('tilting');
-    card.style.setProperty('--rx', '0deg');
-    card.style.setProperty('--ry', '0deg');
-    card.style.setProperty('--sheen', '0');
-  });
-}
-
 // ── Setting up each page ─────────────────────────────────────────────────────
 
 async function preparePage() {
@@ -191,10 +144,6 @@ async function preparePage() {
   for (const s of el.querySelectorAll('section')) seen.observe(s);
   // The first section rises in straight away.
   requestAnimationFrame(() => sections[0]?.classList.add('seen'));
-
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce) {
-    el.querySelectorAll<HTMLElement>('.glass').forEach(attachTilt);
-  }
 
   // Reading pages sit under a clear sky.
   if (route.meta.lockOnArrival) lockOnce();

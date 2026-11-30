@@ -20,6 +20,8 @@ When both are installed, the extension and the app talk to each other over your 
 
 On sites it tames, the extension adds a stylesheet that hides parts of the page, and pauses any video it hides. When you use "Hide parts of this page", it notes which part you clicked so it can hide it again later. It doesn't read or keep what you type or see on any page, and it doesn't keep your browsing history: the popup checks the address of the tab you open it on, so it can show that site's settings.
 
+If you give a site a time limit, the extension notes when each tab came to that site, and when the site's break ends if it has one, so it knows when to lock the tab. It notes only which site, not which page, and checks a timed tab's address when it changes, to tell when the tab has left the site. These notes stay in your browser's session storage and aren't shared with the app or synced. A tab's note goes when it leaves the site or closes, and the rest when you close the browser.
+
 ## What the app reads
 
 - **How long since your last keyboard or mouse input**, only if you turn on ending a session when you're away, so one left running ends by itself.
@@ -48,4 +50,4 @@ If this ever changes, this page changes first, with the date below. The source c
 
 Questions go to the repository's issues: <https://github.com/seiza-app/seiza/issues>.
 
-Last updated: 3 November 2026.
+Last updated: 30 November 2026.
