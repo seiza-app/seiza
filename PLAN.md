@@ -45,6 +45,14 @@ Each site has one of four levels, set per session profile:
 - **Two ways in:** full page loads are caught by the browser's redirect rules (an allow rule ranks above a site redirect, longer paths first). Single-page apps like YouTube change pages without loading one, so the content script also checks each in-site navigation, using the event the browser fires on URL changes. It costs one comparison per click, only on recipe sites, with no polling.
 - **Suggestions:** each recipe lists common pages (Shorts, Reels, Explore, For You…) offered as one-click "Redirect" buttons in settings while the rest of the site is open.
 
+**Time limits** let you into a site, then lock the tab: "Reddit, 2 min a visit", for looking something up without scrolling after. A limit isn't a fifth level; it's added to an Allowed or Tamed site, so Reddit can be tamed and limited at once.
+- **Per visit:** a visit is one tab's time on the site. It starts when the tab first shows the site, and ends when the tab leaves the site or closes. Reloading, or moving between the site's pages, is the same visit, so the tab stays locked. Leaving and coming back, or another tab, is a new visit with its own minutes.
+- **The lock** is the cover from §3 that goes over a tab whose pass ran out: "Your 2 min on Reddit are up", with Go back and Close tab. In the visit's last minute, a small readout in the page's corner counts down, so the lock doesn't come out of nowhere.
+- **An optional break:** after a visit, the whole site can stay locked in every tab for a while (e.g. 15 minutes, for work days), then opens again. Off (the default), only the tab that ran out locks, for research days with many quick visits.
+- **When it applies:** in a session, the profile's limit, like its taming; with no session running, the site's own limit, set next to Tamed all the time (`SiteSettings`). Set in the extension's settings and popup, or the app's Profiles › Sites › More and No session.
+- **Hard sessions:** a limit can only get stricter (fewer minutes, a longer break), like levels.
+- **How:** the background keeps each tab's visit and each site's break in session storage (they end with the browser); the content script works out where a visit stands (`visitState` in core) and covers the page. No polling: one timer per tab for the last minute or the lock.
+
 ### Site Recipes (JSON) + live visual editor
 A **recipe** defines what "tamed" means for one site: a list of toggles, each mapped to CSS selectors and effects. Built-in recipes cover Reddit, YouTube, X, Instagram, TikTok, Facebook, LinkedIn, Pinterest, Twitch, Threads and Bluesky. Users can edit them or create their own, and the community can contribute fixes when sites change their HTML.
 
@@ -93,7 +101,7 @@ A profile bundles:
 - timer settings
 - the redirect page's settings (wait, if-then plan, pass, links)
 
-You can create, edit, duplicate, delete and reorder profiles, and take them to another computer in the app's backup file (§7). The app ships with **starter profiles that show what's possible**. They're ordinary editable profiles, and "Reset starter profiles" restores them:
+You can create, edit, duplicate, delete and reorder profiles, in the extension's settings or the app's Profiles page, and take them to another computer in the app's backup file (§7). The app ships with **starter profiles that show what's possible**. They're ordinary editable profiles, and "Reset starter profiles" restores them:
 - *Writing*: Reddit and YouTube tamed + grayscale (YouTube Shorts redirected); X, Instagram, TikTok and Facebook redirected; Discord closed
 - *Deep Work*: all social redirected (five minutes first), chat apps closed
 - *Wind Down*: Reddit, YouTube and Instagram tamed (no feeds or recommendations; Shorts and Reels redirected), nothing else
@@ -512,6 +520,8 @@ Built in slices, one PR each:
 - ✅ **Recipe live mode:** the site's own toggles in the same panel, for whatever tames the page right now (the session's, or the site's all-the-time ones, named in the panel). Flipping one changes the page straight away; like picks, nothing is saved until Done and Cancel puts it back.
 - ✅ **Twitch, Threads and Bluesky** recipes, each with a preview drawing and a test page. Checked against the live sites logged out only (Bluesky's test ids also against its open-source app); logged-in parts like Twitch's followed channels follow community filter lists. Hiding a playing video or stream (Twitch's front page plays one) also pauses it, since hiding alone leaves its sound on.
 - More built-in recipes as people ask for them.
+- **Every extension setting in the app too** (asked for November 2026), so the app alone can set everything up: new, rename, duplicate, reorder and delete profiles, Manage (several at once) and Reset starter profiles (Profiles › Profile and under the list); the redirect page's wait, reason, pass and links (Profiles › Redirect); what Tamed hides, page rules and time limits (Profiles › Sites › More); and No session, under the profiles, with Tamed all the time, its toggles, time limits and hidden parts with Show again. Picking parts to hide stays on the page, from the extension's popup.
+- **Time limits** on visits to Allowed and Tamed sites, with an optional break (§1).
 - ✅ Your own quotes in the app too: Settings › Your quotes adds and removes them, the Sky's quote for the day picks from them (more often than the bundled ones), and (until the extension dropped quotes) they synced with the extension's. The bundled pack grew from 22 to 181 quotes, all public domain with their sources noted (two modern Marcus Aurelius translations and a 1932 Seneca were replaced); the daily quote fetch was dropped (§3).
 - ✅ The support link (§8): "Support Seiza on Ko-fi" at the very bottom of the app's Settings and of the extension's settings page, and a Sponsor button on the repository (`.github/FUNDING.yml`). The website gets it in Phase 6.
 - ✅ Export/import: Settings › Backup in the app, everything in one file, imported by adding to what's here, between sessions only (§7).
