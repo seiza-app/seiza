@@ -30,25 +30,28 @@ const value = defineModel<T>({ required: true });
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
+  gap: 2px;
   padding: 2px;
+}
+
+.segments {
+  border-radius: 4px;
 }
 
 button {
   padding: 6px 4px;
   border-radius: 2px;
   background: none;
-  color: var(--faint);
-  font: 9.5px var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  color: var(--act);
+  font-size: 12.5px;
+  line-height: 1.3;
   transition:
     color 300ms,
-    background 300ms,
-    box-shadow 300ms;
+    background 300ms;
 }
 
 button:not(:disabled):hover {
-  color: var(--dim);
+  background: var(--act-fill);
 }
 
 button:disabled {
@@ -58,20 +61,30 @@ button:disabled {
 
 .detail {
   display: block;
-  margin-top: 2px;
+  margin-top: 1px;
   color: var(--faint);
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  text-transform: none;
+  font-size: 11px;
+}
+
+/* The picked one: starlight, with a star beside it in its color (the glow, or the profile's). */
+button[aria-pressed='true'] {
+  background: rgb(245 200 107 / 0.06);
+  color: var(--starlight);
+}
+
+button[aria-pressed='true']::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 7px 2px 0;
+  border-radius: 50%;
+  background: var(--c, #ffe6ad);
+  box-shadow: 0 0 5px 1px var(--c, var(--glow));
+  vertical-align: middle;
 }
 
 button[aria-pressed='true'] .detail {
   color: var(--dim);
-}
-
-button[aria-pressed='true'] {
-  color: var(--starlight);
-  background: rgb(220 228 255 / 0.08);
-  box-shadow: inset 0 -1px 0 var(--c, #cfe0ff);
 }
 </style>

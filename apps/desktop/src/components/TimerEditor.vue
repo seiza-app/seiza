@@ -1,20 +1,15 @@
 <script setup lang="ts">
 import type { Strictness, TimerEnd, TimerSettings } from '@lock-in/core';
-import { ref } from 'vue';
-import LengthDial from './LengthDial.vue';
-import NumberField from './NumberField.vue';
 import SegmentedControl from './SegmentedControl.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 
+// A profile's Timer drawer: what happens when its timer is done, how hard it is to end a session
+// early, and whether starting one asks for a goal. The length itself is on the profile's card
+// (ProfileList.vue), since it's what gets changed most.
 const props = defineProps<{ timer: TimerSettings; askGoal: boolean }>();
 const emit = defineEmits<{ 'update:timer': [timer: TimerSettings]; 'update:askGoal': [on: boolean] }>();
 
-/** The longest timer, 6 hours, as in the app's core (timer.rs). */
-const maxMinutes = 360;
-/** The length while the dial is being dragged, so the stepper follows along. */
-const dragging = ref<number>();
-
-// Each choice spells out what it does, on its button and in the line above, so nothing depends
+// Each choice spells out what it does, on its button and in the line under it, so nothing depends
 // on hovering (which a touch screen can't do).
 const endOptions: { id: TimerEnd; label: string; detail: string; help: string }[] = [
   { id: 'silent', label: 'Nothing', detail: 'silent', help: 'Nothing happens when the timer is done.' },
@@ -32,19 +27,19 @@ const strictnessOptions: { id: Strictness; label: string; detail: string; help: 
     id: 'gentle',
     label: 'Gentle',
     detail: 'a short pause',
-    help: 'Gentle: ending before the timer is done just asks you to wait a moment.',
+    help: 'Ending before the timer is done just asks you to wait a moment.',
   },
   {
     id: 'medium',
     label: 'Medium',
     detail: 'type some text',
-    help: 'Medium: ending before the timer is done means typing out some random text first.',
+    help: 'Ending before the timer is done means typing out some random text first.',
   },
   {
     id: 'hard',
     label: 'Hard',
     detail: 'a pass only',
-    help: "Hard: the session can't end before the timer is done without an emergency pass (Settings).",
+    help: "The session can't end before the timer is done without an emergency pass (in Settings › Sessions).",
   },
 ];
 
@@ -58,54 +53,27 @@ function save(patch: Partial<TimerSettings>) {
 
 <template>
   <div class="editor">
-    <div class="field">
-      <div class="line">
-        Length
-        <NumberField
-          label="Timer length in minutes"
-          unit="min"
-          :min="0"
-          :max="maxMinutes"
-          :step="5"
-          :model-value="dragging ?? timer.minutes"
-          @update:model-value="save({ minutes: $event })"
-        />
-      </div>
-      <LengthDial
-        label="Timer length"
-        :max="maxMinutes"
-        :model-value="timer.minutes"
-        @update:model-value="save({ minutes: $event })"
-        @preview="dragging = $event"
-      />
-      <p class="help">
-        Drag the ruler or click a spot on it. 0 for no timer. Either way, the session runs until you end it.
-      </p>
-    </div>
-
     <template v-if="timer.minutes > 0">
       <div class="field">
         <div class="line">When it's done</div>
-        <p class="info" aria-live="polite"><span aria-hidden="true">ⓘ</span> {{ helpFor(endOptions, timer.onEnd) }}</p>
         <SegmentedControl
           label="When the timer is done"
           :options="endOptions"
           :model-value="timer.onEnd"
           @update:model-value="save({ onEnd: $event })"
         />
+        <p class="help" aria-live="polite">{{ helpFor(endOptions, timer.onEnd) }}</p>
       </div>
 
       <div class="field">
         <div class="line">Ending early</div>
-        <p class="info" aria-live="polite">
-          <span aria-hidden="true">ⓘ</span> {{ helpFor(strictnessOptions, timer.strictness) }}
-        </p>
         <SegmentedControl
           label="Ending the session before the timer is done"
           :options="strictnessOptions"
           :model-value="timer.strictness"
           @update:model-value="save({ strictness: $event })"
         />
+        <p class="help" aria-live="polite">{{ helpFor(strictnessOptions, timer.strictness) }}</p>
         <p class="help">Once the timer is done, any session ends with one click.</p>
       </div>
 
@@ -118,6 +86,13 @@ function save(patch: Partial<TimerSettings>) {
         <p class="help">Shows "Done · 37 min ago" instead of just "Done", so you can see how long extra you worked.</p>
       </div>
     </template>
+    <!-- With no timer there's nothing to be done, and nothing locks ending a session (endLock). -->
+    <div v-else class="field">
+      <p class="help">
+        With no timer, a session ends with one click whenever you like. Give this profile a length to choose what
+        happens when it's done and how hard it is to end early.
+      </p>
+    </div>
 
     <div class="field">
       <ToggleSwitch
@@ -137,11 +112,13 @@ function save(patch: Partial<TimerSettings>) {
 .field {
   display: grid;
   gap: 6px;
-  padding: 10px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
 }
 
-.field + .field {
-  border-top: 1px dashed var(--line);
+.field:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .line {
@@ -149,23 +126,17 @@ function save(patch: Partial<TimerSettings>) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 14px;
+}
+
+.field :deep(.toggle) {
+  font-size: 14px;
 }
 
 .help {
   margin: 0;
-  color: var(--faint);
-  font-size: 11.5px;
-}
-
-/* What the picked choice does, changing with it. */
-.info {
-  margin: 0;
   color: var(--dim);
-  font-size: 11.5px;
-}
-
-.info span {
-  color: var(--c, var(--glow));
+  font-size: 12px;
+  line-height: 1.45;
 }
 </style>

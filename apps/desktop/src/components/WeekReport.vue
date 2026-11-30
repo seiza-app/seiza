@@ -20,16 +20,19 @@ import {
 import { recipes } from '@lock-in/recipes';
 import { computed, nextTick, ref, watch } from 'vue';
 import { activity } from '../app';
+import Icon from './Icon.vue';
+import Sheet from './Sheet.vue';
 import Unfold from './Unfold.vue';
 import WeekPicker from './WeekPicker.vue';
 
 // The weekly report: focus, distractions and satellites for one calendar week, worked out on
-// this device from what the app logged, as one long numbered readout (the Observatory HUD, PLAN
-// Phase 5). It opens on this week; the arrows go back to earlier
-// ones, as far as the log goes. Weeks start on the first day of the week set on the computer.
-// The week's constellation shows softly behind the header (drawn by the sky), named beneath it.
-// Anything rare that happened in the sky that week is noted quietly at the end. Streaks are only
-// ever counted up: the one running now, while it is, and the longest by the week's end.
+// this device from what the app logged, as one scrolling page of quiet reading panels. It opens
+// on this week; the keys either side go back to earlier ones, as far as the log goes. Weeks start
+// on the first day of the week set on the computer. The week's constellation shows softly behind
+// the header (drawn by the sky), named beneath it. The finer detail of the week's trips, and the
+// if-then plan drafted from them, open in drawers. Anything rare that happened in the sky that
+// week is noted near the end. Streaks are only ever counted up: the one running now, while it is,
+// and the longest by the week's end.
 
 const props = defineProps<{
   /** The first day of the week, 0 being Sunday. */
@@ -59,6 +62,8 @@ const firstLoggedAt = ref<number | null>(null);
 const error = ref('');
 // Whether the calendar for jumping to a week is open.
 const picking = ref(false);
+// The drawer open over the page, if any.
+const sheet = ref<'trips' | 'plan'>();
 const slide = ref<'week-forward' | 'week-back'>('week-forward');
 watch(start, (to, from) => (slide.value = to > from ? 'week-forward' : 'week-back'));
 
@@ -102,10 +107,14 @@ function saveName() {
     emit('rename', constellation.id, draft.value);
   }
 }
-watch(start, () => (renaming.value = false));
+watch(start, () => {
+  renaming.value = false;
+  sheet.value = undefined;
+});
 
-// The notes offer the distraction tip as an if-then plan, drafted from it, to change here and save
-// as that profile's plan (PLAN §12). Only while the profile has none, and only in the report.
+// The notes offer the distraction tip as an if-then plan, drafted from it, to change in a drawer
+// and save as that profile's plan (PLAN §12). Only while the profile has none, and only in the
+// report.
 const planDraft = ref('');
 const planSaved = ref(false);
 const planProfile = computed(() => props.profiles.find((p) => p.id === report.value?.planIdea?.profileId));
@@ -122,6 +131,11 @@ function savePlan() {
   planSaved.value = true;
   emit('set-plan', profile.id, planDraft.value.trim());
 }
+const planAbout = computed(() => {
+  const idea = report.value?.planIdea;
+  const from = idea ? `Drafted from this week's trips to ${siteName(idea.recipeId)}. ` : '';
+  return `${from}Decide now what you'll do when the urge comes, and the redirect page shows it to you each time you reach for a redirected site.`;
+});
 
 const firstWeek = computed(() =>
   firstLoggedAt.value === null ? thisWeek.value : weekStart(firstLoggedAt.value, props.firstDay),
@@ -131,10 +145,12 @@ const hasLastWeek = computed(() => start.value > firstWeek.value);
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 const range = computed(() => `${dateFormat.format(start.value)} – ${dateFormat.format(addWeeks(start.value, 1) - 1)}`);
+// Under the range on the week key. Rounded, since a week across a clock change is an hour short.
 const title = computed(() => {
-  if (start.value === thisWeek.value) return 'This week';
-  if (start.value === addWeeks(thisWeek.value, -1)) return 'Last week';
-  return range.value;
+  const ago = Math.round((thisWeek.value - start.value) / (7 * 24 * 60 * 60 * 1000));
+  if (ago <= 0) return 'This week';
+  if (ago === 1) return 'Last week';
+  return `${ago} weeks ago`;
 });
 
 const days = computed(() =>
@@ -154,8 +170,8 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 const focus = computed(() => report.value?.focus);
 
 // The focus trace: this week as a line, as far as today, over the week before as a dashed line,
-// with the busiest day marked.
-const trace = { width: 368, height: 124 };
+// with the busiest day marked. As wide as the panel's inside, so its labels draw at their size.
+const trace = { width: 340, height: 118 };
 const focusTrace = computed(() => {
   const week = focus.value;
   if (!week) return undefined;
@@ -198,15 +214,19 @@ const traceLabel = computed(
 
 // Each profile's share of the week's focus, in its star color.
 const colorOf = (id: string) => starColorFor(id, props.starColors.get(id));
+// Trends glow green when they went the way you'd hope, and stay dim otherwise, so a slower week
+// isn't marked against you.
 const focusTrend = computed(() => {
-  if (!focus.value || !hasLastWeek.value) return '';
+  if (!focus.value || !hasLastWeek.value) return undefined;
   const change = focus.value.focusedMs - focus.value.lastWeekMs;
-  if (Math.abs(change) < 60_000) return focus.value.focusedMs ? 'About the same as last week' : '';
-  return `${change > 0 ? '↑' : '↓'} ${formatDuration(Math.abs(change))} on last week`;
+  if (Math.abs(change) < 60_000) {
+    return focus.value.focusedMs ? { text: 'About the same as last week', good: false } : undefined;
+  }
+  return { text: `${change > 0 ? '↑' : '↓'} ${formatDuration(Math.abs(change))} on last week`, good: change > 0 };
 });
 const sessionsLine = computed(() => {
   if (!focus.value) return '';
-  const parts = [plural(focus.value.sessions, 'session'), `longest ${formatDuration(focus.value.longestMs)}`];
+  const parts = [`Longest ${formatDuration(focus.value.longestMs)}`];
   if (focus.value.overtimeMs) parts.push(`${formatDuration(focus.value.overtimeMs)} past the timer`);
   return parts.join(' · ');
 });
@@ -242,10 +262,15 @@ const endings = computed(() => {
 
 const distractions = computed(() => report.value?.distractions);
 const visitsTrend = computed(() => {
-  if (!distractions.value || !hasLastWeek.value) return '';
+  if (!distractions.value || !hasLastWeek.value) return undefined;
   const change = distractions.value.visits - distractions.value.lastWeekVisits;
-  if (!change) return distractions.value.visits ? 'The same as last week' : '';
-  return `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than last week`;
+  if (!change) return distractions.value.visits ? { text: 'The same as last week', good: false } : undefined;
+  return { text: `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} than last week`, good: change < 0 };
+});
+// Only when one site clearly had more trips than the rest.
+const topSite = computed(() => {
+  const [first, second] = distractions.value?.sites ?? [];
+  return first && (!second || first.visits > second.visits) ? siteName(first.recipeId) : undefined;
 });
 const siteLine = (site: SiteDistractions) =>
   [
@@ -255,6 +280,7 @@ const siteLine = (site: SiteDistractions) =>
   ]
     .filter((part) => typeof part === 'string')
     .join(' · ');
+const capitalized = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 const satellites = computed(() => report.value?.satellites);
 const outcomes = computed(() => {
@@ -292,26 +318,12 @@ function eventLine(event: RareEvent) {
       : event.reason === 'longestStreak'
         ? `, for your longest streak yet: ${event.streakDays} days in a row`
         : '';
-  return { id: event.id, what: `${what[0]!.toUpperCase()}${what.slice(1)}${why}`, day: weekday.format(event.at) };
+  return { id: event.id, what: `${capitalized(what)}${why}`, day: weekday.format(event.at) };
 }
 const skyLines = computed(() => props.events.filter((event) => inWeek(event.at)).map(eventLine));
 const weekComets = computed(() => props.comets.filter((comet) => inWeek(comet.at)).length);
 
 const mostTrips = computed(() => Math.max(1, ...(distractions.value?.hours ?? [])));
-
-// The readout's sections are numbered in order, counting only those shown.
-const sections = computed(() => {
-  if (!report.value) return [];
-  return [
-    'focus',
-    focus.value?.profiles.length && 'profiles',
-    'distractions',
-    'satellites',
-    (skyLines.value.length || weekComets.value) && 'sky',
-    report.value.suggestions.length && 'notes',
-  ].filter((section) => typeof section === 'string');
-});
-const numbered = (section: string) => String(sections.value.indexOf(section) + 1).padStart(2, '0');
 
 const empty = computed(() => !focus.value?.sessions && !distractions.value?.visits && !satellites.value?.launched);
 </script>
@@ -321,59 +333,63 @@ const empty = computed(() => !focus.value?.sessions && !distractions.value?.visi
     <nav class="weeks" aria-label="Weeks">
       <button
         type="button"
-        class="card arrow"
+        class="key step"
         aria-label="Week before"
         :disabled="start <= firstWeek"
         @click="start = addWeeks(start, -1)"
       >
-        ‹
+        <Icon name="back" />
       </button>
       <h2 id="week-title" class="heading">
         <button
           type="button"
-          class="pick mono"
+          class="key which"
           aria-haspopup="dialog"
           :aria-expanded="picking"
-          title="Pick a week"
+          :aria-label="`${range}, ${title}. Pick a week`"
           @click="picking = !picking"
         >
-          <span>{{ title !== range ? title : 'Week of' }} <span class="caret" aria-hidden="true">▾</span></span>
           <b>{{ range }}</b>
+          <small>{{ title }}<Icon name="down" class="turn" /></small>
         </button>
       </h2>
       <button
         type="button"
-        class="card arrow"
+        class="key step"
         aria-label="Week after"
         :disabled="start >= thisWeek"
         @click="start = addWeeks(start, 1)"
       >
-        ›
+        <Icon name="next" />
       </button>
     </nav>
     <Transition name="fade" mode="out-in">
-      <div v-if="constellation" :key="constellation.id" class="constellation">
+      <div v-if="constellation" :key="constellation.id" class="named">
         <form v-if="renaming" class="rename" @submit.prevent="saveName">
-          <input
-            ref="nameInput"
-            v-model="draft"
-            class="card mono"
-            :maxlength="maxConstellationNameLength"
-            :placeholder="constellation.named ? 'A made-up name' : constellation.name"
-            aria-label="This week's constellation"
-            @keydown.esc.prevent="renaming = false"
-            @blur="saveName"
-          />
+          <!-- A text box can't draw the frame's corner ticks itself, so a label around it does. -->
+          <label class="card box">
+            <input
+              ref="nameInput"
+              v-model="draft"
+              :maxlength="maxConstellationNameLength"
+              :placeholder="constellation.named ? 'A made-up name' : constellation.name"
+              aria-label="This week's constellation"
+              @keydown.esc.prevent="renaming = false"
+              @blur="saveName"
+            />
+          </label>
         </form>
-        <button
-          v-else
-          type="button"
-          class="card name mono"
-          title="Name this week's constellation"
-          @click="startRenaming"
-        >
-          ✦ {{ constellation.name }} <span class="edit">· Rename</span>
-        </button>
+        <template v-else>
+          <span class="name"><span class="sky-mark" aria-hidden="true">✦</span> {{ constellation.name }}</span>
+          <button
+            type="button"
+            class="key rename-key"
+            aria-label="Rename this week's constellation"
+            @click="startRenaming"
+          >
+            Rename
+          </button>
+        </template>
       </div>
     </Transition>
     <Unfold>
@@ -394,23 +410,29 @@ const empty = computed(() => !focus.value?.sessions && !distractions.value?.visi
       </div>
     </Unfold>
 
-    <!-- Weeks slide in from the side of the arrow that was pressed, in a dark frame like Settings'
-         so the reading stays clear over the sky. -->
+    <!-- Weeks slide in from the side of the key that was pressed. Each part sits in its own dark
+         panel, so the reading stays clear over the sky. -->
     <Transition :name="slide" mode="out-in">
-      <div :key="report?.start ?? 'loading'" :class="{ 'card panel report': report || error }">
-        <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <p v-else-if="report && empty" class="mono empty">
-          Nothing logged
-          {{ start === thisWeek ? 'yet this week. Start a session and it shows up here.' : 'that week.' }}
-        </p>
+      <div :key="report?.start ?? 'loading'" class="report">
+        <div v-if="error" class="card part">
+          <p class="error" role="alert">{{ error }}</p>
+        </div>
+        <div v-else-if="report && empty" class="card part">
+          <p class="empty">
+            Nothing logged
+            {{ start === thisWeek ? 'yet this week. Start a session and it shows up here.' : 'that week.' }}
+          </p>
+        </div>
 
         <template v-else-if="report && focus && distractions && satellites">
-          <section class="read" aria-labelledby="focus">
-            <h3 id="focus" class="mono">{{ numbered('focus') }} — Focus</h3>
-            <p class="figure">
-              <b>{{ formatDuration(focus.focusedMs) }}</b>
-              <span v-if="focusTrend" class="mono">{{ focusTrend }}</span>
-            </p>
+          <section class="card part" aria-labelledby="week-focus">
+            <header class="head">
+              <h3 id="week-focus" class="log-title">Focus</h3>
+              <p class="big">
+                <b>{{ formatDuration(focus.focusedMs) }}</b>
+                <small v-if="focusTrend" :class="{ good: focusTrend.good }">{{ focusTrend.text }}</small>
+              </p>
+            </header>
             <svg
               v-if="focusTrace"
               class="trace"
@@ -452,295 +474,388 @@ const empty = computed(() => !focus.value?.sessions && !distractions.value?.visi
               </text>
             </svg>
             <p v-if="focusTrace?.before" class="mono legend">— This week &nbsp; ┄ Week before</p>
-            <p v-if="streakLine" class="note">{{ streakLine }}</p>
-            <template v-if="focus.sessions">
-              <p class="note">{{ sessionsLine }}</p>
-              <p v-if="goalsLine" class="note">{{ goalsLine }}</p>
-              <p v-if="endings" class="note">{{ endings }}</p>
-            </template>
-          </section>
-
-          <section v-if="focus.profiles.length" class="read" aria-labelledby="profiles">
-            <h3 id="profiles" class="mono">{{ numbered('profiles') }} — Profiles</h3>
-            <div class="stack" aria-hidden="true">
-              <i
-                v-for="profile in focus.profiles"
-                :key="profile.id"
-                :style="{ '--c': colorOf(profile.id), flex: profile.focusedMs || 1 }"
-              />
-            </div>
-            <ul class="rows">
-              <li v-for="profile in focus.profiles" :key="profile.id">
-                <span class="dot" :style="{ '--c': colorOf(profile.id) }" aria-hidden="true" />{{ profile.name }}
-                <span class="value mono">
-                  <b>{{ formatDuration(profile.focusedMs) }}</b> · {{ plural(profile.sessions, 'session') }}
-                </span>
-              </li>
-            </ul>
-          </section>
-
-          <section class="read" aria-labelledby="distractions">
-            <h3 id="distractions" class="mono">{{ numbered('distractions') }} — Distractions</h3>
-            <p class="figure">
-              <b>{{ distractions.visits }}</b>
-              <span class="mono">{{ distractions.visits === 1 ? 'trip' : 'trips' }} to redirected sites</span>
-            </p>
-            <p v-if="visitsTrend" class="mono">{{ visitsTrend }}</p>
-            <template v-if="distractions.visits">
-              <ol class="scope" aria-label="Trips by time of day">
-                <li
-                  v-for="(count, hour) in distractions.hours"
-                  :key="hour"
-                  :class="{ zero: !count }"
-                  :style="{ height: `${(count / mostTrips) * 100}%` }"
-                  :title="`${formatHour(hour)}: ${plural(count, 'trip')}`"
-                >
-                  <span class="hidden">{{ formatHour(hour) }}: {{ plural(count, 'trip') }}</span>
-                </li>
-              </ol>
-              <p class="hours mono" aria-hidden="true">
-                <span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>12am</span>
-              </p>
-              <p class="note">
-                You went back to focus {{ distractions.turnedBack }} of {{ distractions.visits }} times.
-              </p>
-              <ul class="rows">
-                <li v-for="site in distractions.sites" :key="site.recipeId">
-                  {{ siteName(site.recipeId) }}
-                  <span class="value mono">{{ siteLine(site) }}</span>
+            <template v-if="focus.profiles.length">
+              <div class="stack" aria-hidden="true">
+                <i
+                  v-for="profile in focus.profiles"
+                  :key="profile.id"
+                  :style="{ '--c': colorOf(profile.id), flex: profile.focusedMs || 1 }"
+                />
+              </div>
+              <ul class="rows" aria-label="By profile">
+                <li v-for="profile in focus.profiles" :key="profile.id">
+                  <span class="who">
+                    <span class="dot" :style="{ '--c': colorOf(profile.id) }" aria-hidden="true" />{{ profile.name }}
+                  </span>
+                  <span class="mono">
+                    <b>{{ formatDuration(profile.focusedMs) }}</b> · {{ plural(profile.sessions, 'session') }}
+                  </span>
                 </li>
               </ul>
-              <p v-if="distractions.whys.length" class="note">
-                Why: {{ distractions.whys.map((w) => `${w.why} ${w.visits}`).join(' · ') }}
+            </template>
+            <p v-if="streakLine" class="help">{{ streakLine }}.</p>
+          </section>
+
+          <section v-if="focus.sessions" class="card part" aria-labelledby="week-sessions">
+            <header class="head">
+              <h3 id="week-sessions" class="log-title">Sessions</h3>
+              <p class="big">
+                <b>{{ focus.sessions }}</b>
               </p>
-              <template v-if="distractions.intentions.length">
-                <p class="mono sub">What you came for</p>
-                <ul class="rows">
-                  <li v-for="intention in distractions.intentions" :key="intention.text">
-                    <span class="intention">{{ intention.text }}</span>
-                    <span v-if="intention.count > 1" class="value mono">×{{ intention.count }}</span>
-                  </li>
-                </ul>
-              </template>
+            </header>
+            <p class="line-note">{{ sessionsLine }}</p>
+            <p v-if="goalsLine" class="line-note">{{ goalsLine }}</p>
+            <p v-if="endings" class="line-note">{{ endings }}</p>
+          </section>
+
+          <section class="card part" aria-labelledby="week-distractions">
+            <header class="head">
+              <h3 id="week-distractions" class="log-title">Distractions</h3>
+              <p class="big">
+                <b>{{ distractions.visits }}</b>
+                <small>{{ distractions.visits === 1 ? 'trip' : 'trips' }}</small>
+                <small v-if="visitsTrend" :class="{ good: visitsTrend.good }">{{ visitsTrend.text }}</small>
+              </p>
+            </header>
+            <template v-if="distractions.visits">
+              <p class="line-note">
+                You went back to focus <b>{{ distractions.turnedBack }} of {{ distractions.visits }}</b> times.
+                <template v-if="topSite">Most trips were to {{ topSite }}.</template>
+              </p>
+              <button type="button" class="key more" aria-haspopup="dialog" @click="sheet = 'trips'">
+                See trips by time and site <span class="caret" aria-hidden="true">›</span>
+              </button>
             </template>
           </section>
 
-          <section class="read" aria-labelledby="satellites">
-            <h3 id="satellites" class="mono">{{ numbered('satellites') }} — Satellites</h3>
-            <p class="figure">
-              <b>{{ satellites.launched }}</b
-              ><span class="mono">launched</span>
-            </p>
-            <p v-if="outcomes" class="note">{{ outcomes }}</p>
+          <section class="card part" aria-labelledby="week-satellites">
+            <header class="head">
+              <h3 id="week-satellites" class="log-title">Satellites</h3>
+              <p class="big">
+                <b>{{ satellites.launched }}</b>
+                <small>launched</small>
+              </p>
+            </header>
+            <p v-if="outcomes" class="line-note">{{ outcomes }}</p>
           </section>
 
-          <section v-if="skyLines.length || weekComets" class="read" aria-labelledby="in-the-sky">
-            <h3 id="in-the-sky" class="mono">{{ numbered('sky') }} — In the sky</h3>
-            <ul class="rows">
+          <section v-if="skyLines.length || weekComets" class="card part" aria-labelledby="week-sky">
+            <header class="head">
+              <h3 id="week-sky" class="log-title">In the sky</h3>
+            </header>
+            <ul v-if="skyLines.length" class="rows">
               <li v-for="line in skyLines" :key="line.id">
-                <span class="dot sky" aria-hidden="true" />{{ line.what }}
-                <span class="value mono">{{ line.day }}</span>
+                <span class="who"><span class="sky-mark" aria-hidden="true">✦</span> {{ line.what }}</span>
+                <span class="mono">{{ line.day }}</span>
               </li>
             </ul>
-            <p v-if="weekComets" class="note">{{ plural(weekComets, 'comet') }} for going back to focus</p>
+            <p v-if="weekComets" class="line-note">{{ plural(weekComets, 'comet') }} for going back to focus</p>
           </section>
 
-          <section v-if="report.suggestions.length" class="read" aria-labelledby="suggestions">
-            <h3 id="suggestions" class="mono">{{ numbered('notes') }} — Notes</h3>
-            <p v-for="tip in report.suggestions" :key="tip" class="tip">{{ tip }}</p>
-            <form v-if="planProfile && !planProfile.plan" class="plan-idea" @submit.prevent="savePlan">
-              <p class="mono">
-                An if-then plan for <b>{{ planProfile.name }}</b>
-              </p>
-              <p class="note">
-                Decide now what you'll do when the urge comes, and the redirect page shows it to you each time. Planning
-                "when this happens, I'll do that" ahead of time is one of the best-tested ways to change a habit.
-              </p>
-              <!-- A text box can't draw the frame's corner ticks itself, so a label around it does. -->
-              <label class="card box">
-                <textarea
-                  v-model="planDraft"
-                  aria-label="If-then plan"
-                  rows="2"
-                  :maxlength="maxPlanLength"
-                  @keydown.enter.exact.prevent="savePlan"
-                />
-              </label>
-              <button class="card mono" type="submit" :disabled="!planDraft.trim()">
-                Save as {{ planProfile.name }}'s plan
-              </button>
-            </form>
-            <p v-else-if="planProfile && planSaved" class="note saved">
-              Saved as {{ planProfile.name }}'s plan. Change it any time in Profiles › Plan.
+          <section v-if="report.suggestions.length" class="card part" aria-labelledby="week-notes">
+            <header class="head">
+              <h3 id="week-notes" class="log-title">Notes</h3>
+            </header>
+            <p v-for="tip in report.suggestions" :key="tip" class="note-text">{{ tip }}</p>
+            <button
+              v-if="planProfile && !planProfile.plan"
+              type="button"
+              class="key more"
+              aria-haspopup="dialog"
+              @click="sheet = 'plan'"
+            >
+              Write an if-then plan for {{ planProfile.name }} <span class="caret" aria-hidden="true">›</span>
+            </button>
+            <p v-else-if="planProfile && planSaved" class="help">
+              Saved as {{ planProfile.name }}'s plan. Change it any time in Profiles › {{ planProfile.name }} › Plan.
             </p>
           </section>
         </template>
       </div>
     </Transition>
+
+    <Sheet
+      v-if="sheet === 'trips' && distractions"
+      title="Distractions"
+      :owner="{ name: range }"
+      about="Trips are times you reached for a redirected site. Going back to focus means you left the redirect page instead of going on to the site."
+      @close="sheet = undefined"
+    >
+      <div class="field">
+        <div class="line">
+          {{ plural(distractions.visits, 'trip') }}
+          <span v-if="visitsTrend" class="trend" :class="{ good: visitsTrend.good }">{{ visitsTrend.text }}</span>
+        </div>
+        <p class="help">You went back to focus {{ distractions.turnedBack }} of {{ distractions.visits }} times.</p>
+      </div>
+      <div class="field">
+        <div class="line">By time of day</div>
+        <ol class="scope" aria-label="Trips by time of day">
+          <li
+            v-for="(count, hour) in distractions.hours"
+            :key="hour"
+            :class="{ zero: !count }"
+            :style="{ height: `${(count / mostTrips) * 100}%` }"
+            :title="`${formatHour(hour)}: ${plural(count, 'trip')}`"
+          >
+            <span class="hidden">{{ formatHour(hour) }}: {{ plural(count, 'trip') }}</span>
+          </li>
+        </ol>
+        <p class="hours mono" aria-hidden="true">
+          <span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>12am</span>
+        </p>
+      </div>
+      <div v-if="distractions.sites.length" class="field">
+        <div class="line">By site</div>
+        <ul class="list">
+          <li v-for="site in distractions.sites" :key="site.recipeId">
+            <span>{{ siteName(site.recipeId) }}</span>
+            <span class="mono">{{ siteLine(site) }}</span>
+          </li>
+        </ul>
+      </div>
+      <div v-if="distractions.whys.length" class="field">
+        <div class="line">Why</div>
+        <ul class="list">
+          <li v-for="why in distractions.whys" :key="why.why">
+            <span>{{ capitalized(why.why) }}</span>
+            <span class="mono">{{ plural(why.visits, 'trip') }}</span>
+          </li>
+        </ul>
+        <p class="help">Your answers to "What brought you here?" on the redirect page.</p>
+      </div>
+      <div v-if="distractions.intentions.length" class="field">
+        <div class="line">What you came for</div>
+        <ul class="list">
+          <li v-for="intention in distractions.intentions" :key="intention.text">
+            <span class="intention">{{ intention.text }}</span>
+            <span v-if="intention.count > 1" class="mono">×{{ intention.count }}</span>
+          </li>
+        </ul>
+        <p class="help">From the redirect page, when Ask for a reason to go on is on.</p>
+      </div>
+    </Sheet>
+
+    <Sheet
+      v-if="sheet === 'plan' && planProfile"
+      title="If-then plan"
+      :owner="{ name: range }"
+      :about="planAbout"
+      @close="sheet = undefined"
+    >
+      <p v-if="planSaved" class="help saved">
+        Saved as {{ planProfile.name }}'s plan. Change it any time in Profiles › {{ planProfile.name }} › Plan.
+      </p>
+      <form v-else class="field plan" @submit.prevent="savePlan">
+        <div class="line">A plan for {{ planProfile.name }}</div>
+        <!-- A text box can't draw the frame's corner ticks itself, so a label around it does. -->
+        <label class="card box">
+          <textarea
+            v-model="planDraft"
+            aria-label="If-then plan"
+            rows="3"
+            :maxlength="maxPlanLength"
+            @keydown.enter.exact.prevent="savePlan"
+          />
+        </label>
+        <p class="help">
+          Planning "when this happens, I'll do that" ahead of time is one of the best-tested ways to change a habit.
+        </p>
+        <div>
+          <button class="key primary" type="submit" :disabled="!planDraft.trim()">
+            Save as {{ planProfile.name }}'s plan
+          </button>
+        </div>
+      </form>
+    </Sheet>
   </section>
 </template>
 
 <style scoped>
+/* Which week: square keys either side of the range, which opens the calendar. */
 .weeks {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 8px;
 }
 
-.arrow {
-  width: 30px;
-  height: 30px;
+.step {
+  width: 34px;
+  height: 34px;
   padding: 0;
-  background: none;
-  color: var(--dim);
-  font: 13px var(--mono);
-}
-
-.arrow:hover:not(:disabled) {
-  color: var(--starlight);
-}
-
-.arrow:disabled {
-  opacity: 0.3;
-  cursor: default;
 }
 
 .heading {
-  flex: 1;
   margin: 0;
   font: inherit;
 }
 
-.pick {
+.which {
   display: grid;
+  justify-items: center;
+  gap: 1px;
   width: 100%;
-  padding: 2px 8px;
-  border-radius: 3px;
-  background: none;
-  transition: color 300ms;
+  padding: 4px 0;
 }
 
-.pick b {
+.which b {
   color: var(--starlight);
-  font-size: 13px;
-  letter-spacing: 0.06em;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.pick:hover,
-.pick[aria-expanded='true'] {
-  color: var(--dim);
+.which small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
 }
 
-.caret {
-  display: inline-block;
+.which .turn {
+  width: 11px;
+  height: 11px;
   transition: rotate 400ms var(--ease);
 }
 
-[aria-expanded='true'] .caret {
+[aria-expanded='true'] .turn {
   rotate: 180deg;
 }
 
 /* The week's constellation shows behind the header, named here beneath it. */
-.constellation {
+.named {
   display: flex;
+  align-items: center;
   justify-content: center;
-  margin-top: 8px;
+  gap: 10px;
+  min-height: 30px;
+  margin-top: 6px;
+  font-size: 13px;
+  text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
 }
 
 .name {
-  padding: 4px 9px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
+  color: var(--glint);
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
-.edit {
-  color: var(--faint);
-  transition: color 300ms;
+.rename-key {
+  padding: 3px 9px;
+  font-size: 12px;
 }
 
-.name:hover,
-.name:focus-visible {
-  color: var(--starlight);
-}
-
-.name:hover .edit,
-.name:focus-visible .edit {
-  color: var(--dim);
+.box {
+  display: flex;
 }
 
 .rename input {
   width: 220px;
-  padding: 4px 9px;
+  padding: 5px 10px;
   border: 0;
   outline: none;
   background: none;
   color: var(--starlight);
+  font:
+    13px system-ui,
+    sans-serif;
   text-align: center;
-  text-transform: none;
-}
-
-.rename input:focus {
-  --t: var(--tick-bright);
 }
 
 .picker-space {
-  padding-top: 12px;
+  padding-top: 10px;
 }
 
-/* One long readout, with hairlines between its numbered sections. */
+/* One scrolling page: a quiet panel for each part of the week. */
 .report {
-  margin-top: 12px;
-  padding: 0 14px;
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
 }
 
-.read {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.read:last-child {
-  border-bottom: 0;
-}
-
-h3 {
-  margin: 0 0 6px;
-  font-weight: 400;
+.part {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
 }
 
 p {
   margin: 0;
 }
 
-.figure {
+/* A part's logbook heading, with its figure across from it. */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.head h3 {
+  flex: none;
+}
+
+.big {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  justify-content: flex-end;
+  gap: 2px 8px;
+  text-align: right;
 }
 
-.figure b {
-  font-size: 40px;
-  font-weight: 200;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+.big b {
+  color: var(--starlight);
+  font: 300 24px/1.1 var(--mono);
 }
 
-.note {
-  margin-top: 8px;
+.big small {
   color: var(--dim);
+  font: 12px var(--mono);
+}
+
+.big small.good,
+.trend.good {
+  color: #9fe3c9;
+}
+
+.line-note,
+.help {
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.help {
   font-size: 12px;
 }
 
-.sub {
-  margin-top: 12px;
+.line-note b {
+  color: var(--starlight);
+  font-weight: 500;
+}
+
+.note-text {
+  color: #d3d9ec;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.note-text + .note-text {
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+/* The one way deeper from a part: a worded key that opens a drawer. */
+.more {
+  justify-self: start;
+  margin-top: 2px;
 }
 
 .trace {
   display: block;
   width: 100%;
   height: auto;
-  margin-top: 8px;
   overflow: visible;
 }
 
@@ -787,14 +902,15 @@ p {
 }
 
 .legend {
-  margin-top: 6px;
+  margin-top: -4px;
+  text-align: center;
 }
 
 .stack {
   display: flex;
   gap: 2px;
-  height: 4px;
-  margin: 8px 0 10px;
+  height: 6px;
+  margin-top: 2px;
 }
 
 .stack i {
@@ -805,26 +921,82 @@ p {
 
 .rows {
   display: grid;
-  gap: 6px;
-  margin: 8px 0 0;
+  gap: 4px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .rows li {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.rows .mono {
+  flex: none;
+}
+
+.who {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
   gap: 8px;
-  font-size: 12.5px;
 }
 
-.value {
-  margin-left: auto;
+.who .dot {
+  align-self: center;
+}
+
+/* Inside a drawer: each group with a line heading it, then what's in it. */
+.field {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.field:first-child,
+.about + .field {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.trend {
+  color: var(--dim);
+  font: 11px var(--mono);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.list .mono {
+  flex: none;
   text-align: right;
-}
-
-.dot.sky {
-  --c: #b9a7f5;
 }
 
 .intention {
@@ -837,8 +1009,8 @@ p {
   grid-template-columns: repeat(24, 1fr);
   align-items: end;
   gap: 3px;
-  height: 44px;
-  margin: 10px 0 4px;
+  height: 54px;
+  margin: 4px 0 0;
   padding: 0;
   border-bottom: 1px solid var(--line);
   list-style: none;
@@ -870,33 +1042,7 @@ p {
   white-space: nowrap;
 }
 
-.tip {
-  margin-top: 8px;
-  font-size: 12.5px;
-}
-
-/* The distraction tip as a plan to save, set off below the notes. */
-.plan-idea {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-}
-
-.plan-idea .note {
-  margin: 0;
-}
-
-.box {
-  display: flex;
-}
-
-.box:focus-within {
-  --t: var(--tick-bright);
-}
-
-.plan-idea textarea {
+.plan textarea {
   flex: 1;
   min-width: 0;
   padding: 8px 10px;
@@ -905,39 +1051,27 @@ p {
   background: none;
   color: var(--starlight);
   font:
-    12.5px/1.5 system-ui,
+    13px/1.5 system-ui,
     sans-serif;
   resize: none;
 }
 
-.plan-idea button {
-  justify-self: end;
-  padding: 6px 10px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.plan-idea button:not(:disabled):hover {
-  color: var(--starlight);
-}
-
-.plan-idea button:disabled {
-  cursor: default;
-  opacity: 0.5;
+.plan .key {
+  margin-top: 4px;
 }
 
 .saved {
-  margin-top: 16px;
+  font-size: 12.5px;
 }
 
 .empty {
-  padding: 18px 0;
+  padding: 8px 0;
+  color: var(--dim);
+  font-size: 13px;
   text-align: center;
 }
 
 .error {
-  padding: 14px 0;
   color: #f0a3a3;
   font-size: 12px;
 }
@@ -991,7 +1125,7 @@ p {
     filter: none;
   }
 
-  .caret {
+  .which .turn {
     transition: none;
   }
 }

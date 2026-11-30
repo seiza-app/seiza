@@ -274,9 +274,11 @@ export function applyGlow(glow: GlowColor) {
   if (glow.hours === 0) {
     root.removeProperty('--glint');
     root.removeProperty('--dot');
+    root.removeProperty('--nav-star');
   } else {
     root.setProperty('--glint', glow.color);
     root.setProperty('--dot', glow.color);
+    root.setProperty('--nav-star', glow.color);
   }
 }
 

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seiza · Rounded or reticle</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px 24px 40px;
+        background: #04060d;
+        color: #eef0f6;
+        font:
+          13px/1.5 system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      h1 small {
+        display: block;
+        max-width: 640px;
+        color: #8890a8;
+        font-size: 12.5px;
+        font-weight: 400;
+      }
+      h1 a {
+        color: #b9ccff;
+      }
+      .screens {
+        display: flex;
+        padding: 3px;
+        border: 1px solid rgb(255 255 255 / 0.1);
+        border-radius: 99px;
+        background: rgb(255 255 255 / 0.04);
+      }
+      .screens button {
+        padding: 6px 14px;
+        border: 0;
+        border-radius: 99px;
+        background: none;
+        color: #a9b1cc;
+        font: inherit;
+        cursor: pointer;
+      }
+      .screens button[aria-pressed='true'] {
+        background: rgb(255 255 255 / 0.12);
+        color: #fff;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+      }
+      figure {
+        width: 400px;
+        margin: 0;
+      }
+      .frame {
+        width: 400px;
+        height: 600px;
+        overflow: hidden;
+        border: 1px solid rgb(255 255 255 / 0.12);
+        border-radius: 12px;
+      }
+      iframe {
+        display: block;
+        width: 400px;
+        height: 600px;
+        border: 0;
+      }
+      figcaption {
+        margin-top: 10px;
+      }
+      figcaption h2 {
+        margin: 0 0 4px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      figcaption p {
+        margin: 0 0 6px;
+        color: #c4cadf;
+      }
+      figcaption ul {
+        margin: 0;
+        padding-left: 18px;
+        color: #a9b1cc;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>
+        Rounded or reticle
+        <small
+          >The same concept C, with two ways of showing what's clickable. Hover the tiles and buttons to see each one
+          answer. <a href="index.html">All concepts</a></small
+        >
+      </h1>
+      <div class="screens" role="group" aria-label="Screen">
+        <button data-screen="sky" aria-pressed="false">Sky</button>
+        <button data-screen="week" aria-pressed="false">Week</button>
+        <button data-screen="profiles" aria-pressed="true">Profiles</button>
+        <button data-screen="settings" aria-pressed="false">Settings</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <figure>
+        <div class="frame">
+          <iframe src="c-glance-tiles.html?look=rounded&screen=profiles" title="Rounded"></iframe>
+        </div>
+        <figcaption>
+          <h2>Rounded</h2>
+          <p>Familiar shapes: anything you click is rounded, and frames with lit corners are for reading.</p>
+          <ul>
+            <li>Tiles are soft rounded panels with a ›, and lift a little on hover.</li>
+            <li>Buttons, chips and choices are pills; the page you're on is a lit gold pill.</li>
+            <li>Clear at once, but close to how most apps look.</li>
+          </ul>
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame">
+          <iframe src="c-glance-tiles.html?look=reticle&screen=profiles" title="Reticle"></iframe>
+        </div>
+        <figcaption>
+          <h2>Reticle</h2>
+          <p>Seiza's own shapes: lit corners mean "you can aim at this", like a telescope's sight.</p>
+          <ul>
+            <li>Every tile, button and chip has lit corners that close in on hover.</li>
+            <li>Reading panels are quiet hairlines with no corners, headed in italic like a logbook.</li>
+            <li>What's picked glows like a star: under the page you're on, beside a chosen option, on a chip.</li>
+            <li>
+              A › marks what opens and leans forward on hover. ✦ is kept for things in your sky, like the week's
+              constellation and its rare events. Drawers open like a page of a star chart.
+            </li>
+          </ul>
+        </figcaption>
+      </figure>
+    </div>
+
+    <script>
+      const frames = [...document.querySelectorAll('iframe')];
+      const buttons = [...document.querySelectorAll('.screens button')];
+      for (const button of buttons)
+        button.addEventListener('click', () => {
+          buttons.forEach((b) => b.setAttribute('aria-pressed', b === button));
+          frames.forEach((frame) => frame.contentWindow.postMessage({ screen: button.dataset.screen }, '*'));
+        });
+    </script>
+  </body>
+</html>

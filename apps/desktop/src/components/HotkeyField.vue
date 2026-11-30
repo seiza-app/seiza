@@ -72,12 +72,14 @@ onUnmounted(stop);
 </template>
 
 <style scoped>
+/* Laid out like the other settings in a drawer (SettingsView.vue). It wraps on a narrow window. */
 .line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 12.5px;
+  gap: 8px 10px;
+  font-size: 13.5px;
 }
 
 .buttons {
@@ -98,7 +100,8 @@ onUnmounted(stop);
 
 .error {
   margin: 0;
-  color: #f0a3a3;
-  font-size: 11.5px;
+  color: #ffb3a8;
+  font-size: 12px;
+  line-height: 1.45;
 }
 </style>

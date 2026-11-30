@@ -12,14 +12,16 @@ import {
 } from '@lock-in/core';
 import { recipes } from '@lock-in/recipes';
 import { computed, ref } from 'vue';
+import Icon from './Icon.vue';
 import TimeLimit from './TimeLimit.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 
-// How sites look with no session running, whichever profile is used, the same as the extension's
-// No session settings (NoSessionSection.vue): any site can be tamed all the time, with toggles of
-// its own, and given a time limit on visits. The parts of a page picked to hide (on the page, from
-// the extension's popup) are listed too, since they're hidden whenever the site is tamed, and can
-// be shown again, except during a Hard session. The extension gets every change through the link.
+// The No session drawer: how sites look with no session running, whichever profile is used, the
+// same as the extension's No session settings (NoSessionSection.vue). Any site can be tamed all
+// the time, with toggles of its own, and given a time limit on visits. The parts of a page picked
+// to hide (on the page, from the extension's popup) are listed too, since they're hidden whenever
+// the site is tamed, and can be shown again, except during a Hard session. The extension gets
+// every change through the link.
 const props = defineProps<{ settings: SiteSettings[]; profiles: ProfileSummary[]; locked: boolean }>();
 const emit = defineEmits<{ update: [settings: SiteSettings[]] }>();
 
@@ -32,13 +34,14 @@ const listed = computed<SiteRecipe[]>(() => {
   return [...recipes, ...[...new Set(ids.flatMap((id) => ownSiteDomain(id) ?? []))].map(ownSiteRecipe)];
 });
 const settingsOf = (recipe: SiteRecipe) => siteSettingsFor(props.settings, recipe.id);
-// Only sites with something set show their details, so the list stays short.
+// What's set for each site, under its name, so the list reads at a glance.
 const summary = (recipe: SiteRecipe) => {
   const site = settingsOf(recipe);
+  const hidden = site?.hidden?.length ?? 0;
   return [
-    site?.allTheTime && 'tamed',
+    site?.allTheTime && 'Tamed',
     site?.limit && `${site.limit.minutes} min a visit`,
-    site?.hidden?.length && `${site.hidden.length} hidden`,
+    hidden > 0 && `${hidden} ${hidden === 1 ? 'part' : 'parts'} hidden`,
   ]
     .filter((part) => typeof part === 'string')
     .join(' · ');
@@ -63,18 +66,22 @@ const showAgain = (recipe: SiteRecipe, selector: string) =>
 
 <template>
   <div class="editor">
-    <p class="help intro">
-      How sites look when no session is running, whichever profile you use. Tame a site all the time to keep its feeds
-      hidden every day, or give each visit a time limit. In a session, its profile's settings apply instead.
-    </p>
     <ul class="sites">
       <li v-for="recipe in listed" :key="recipe.id">
-        <button class="row" type="button" :aria-expanded="expanded.has(recipe.id)" @click="toggleOpen(recipe.id)">
-          <b>{{ recipe.name }}</b>
-          <span class="mono">{{ summary(recipe) || 'Left as it is' }}</span>
-          <span class="mono open">{{ expanded.has(recipe.id) ? 'Less' : 'More' }}</span>
+        <button
+          class="row"
+          type="button"
+          :aria-expanded="expanded.has(recipe.id)"
+          :aria-controls="`no-session-${recipe.id}`"
+          @click="toggleOpen(recipe.id)"
+        >
+          <Icon :name="expanded.has(recipe.id) ? 'down' : 'next'" />
+          <span class="what">
+            <b>{{ recipe.name }}</b>
+            <span class="sub">{{ summary(recipe) || 'Left as it is' }}</span>
+          </span>
         </button>
-        <div v-if="expanded.has(recipe.id)" class="details">
+        <div v-if="expanded.has(recipe.id)" :id="`no-session-${recipe.id}`" class="details">
           <ToggleSwitch
             :label="`Tame ${recipe.name} all the time`"
             :model-value="!!settingsOf(recipe)?.allTheTime"
@@ -84,7 +91,7 @@ const showAgain = (recipe: SiteRecipe, selector: string) =>
             <ToggleSwitch
               v-for="toggle in recipe.toggles"
               :key="toggle.id"
-              class="sub"
+              class="sub-toggle"
               :label="toggle.label"
               :model-value="allTheTimeToggles(recipe, settingsOf(recipe))[toggle.id] ?? false"
               @update:model-value="setToggle(recipe, toggle.id, $event)"
@@ -97,7 +104,7 @@ const showAgain = (recipe: SiteRecipe, selector: string) =>
             @update:model-value="setLimit(recipe, $event)"
           />
           <div v-if="settingsOf(recipe)?.hidden?.length" class="hidden">
-            <p class="mono">Hidden on the page, whenever it's tamed</p>
+            <p class="heading">Hidden on the page, whenever it's tamed</p>
             <ul>
               <li v-for="part in settingsOf(recipe)?.hidden" :key="part.selector">
                 <span :title="part.selector">{{ part.label || part.selector }}</span>
@@ -124,18 +131,11 @@ const showAgain = (recipe: SiteRecipe, selector: string) =>
 </template>
 
 <style scoped>
-.editor {
-  padding: 4px 12px 12px;
-}
-
-.intro {
-  margin: 10px 0 6px;
-}
-
 .help {
-  margin: 8px 0 0;
-  color: var(--faint);
-  font-size: 11.5px;
+  margin: 10px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 ul {
@@ -148,48 +148,70 @@ ul {
   border-bottom: 1px solid var(--line);
 }
 
+/* A site's name, which opens what's set for it, with what that is under it. */
 .row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   width: 100%;
-  padding: 10px 0;
+  padding: 9px 0;
   border-radius: 0;
   background: none;
-  font-size: 13px;
   text-align: left;
 }
 
-.row b {
-  font-weight: 500;
+.row .icon {
+  width: 12px;
+  margin-top: 3px;
+  color: var(--act);
 }
 
-.row:hover .open,
-.row[aria-expanded='true'] .open {
+.what {
+  display: grid;
+  min-width: 0;
+}
+
+.what b {
   color: var(--starlight);
+  font-size: 14px;
+  font-weight: 500;
+  transition: color 300ms;
+}
+
+.row:hover b {
+  color: #dbe5ff;
+}
+
+.sub {
+  color: var(--faint);
+  font-size: 11.5px;
 }
 
 .details {
   display: grid;
-  gap: 4px;
-  margin: 0 0 12px;
-  padding: 2px 0 0 12px;
+  gap: 8px;
+  margin: 0 0 12px 5px;
+  padding: 2px 0 2px 14px;
   border-left: 1px solid var(--line);
 }
 
-.sub {
+.details :deep(.toggle) {
+  font-size: 13.5px;
+}
+
+.sub-toggle {
   padding-left: 12px;
 }
 
 .hidden {
   display: grid;
   gap: 6px;
-  margin-top: 6px;
 }
 
-.hidden .mono {
+.heading {
   margin: 0;
+  color: var(--dim);
+  font-size: 13px;
 }
 
 .hidden li {
@@ -197,7 +219,7 @@ ul {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 
 .hidden li span {
@@ -206,8 +228,7 @@ ul {
   white-space: nowrap;
 }
 
-.key:disabled {
-  cursor: default;
-  opacity: 0.4;
+.hidden .help {
+  margin: 0;
 }
 </style>

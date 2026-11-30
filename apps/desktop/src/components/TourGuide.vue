@@ -123,7 +123,7 @@ onUnmounted(() => {
       </Transition>
       <div class="keys">
         <button v-if="step > 0" class="key" type="button" @click="step--">‹ Back</button>
-        <button ref="next" class="key next" type="button" @click="last ? emit('end') : step++">
+        <button ref="next" class="key primary" type="button" @click="last ? emit('end') : step++">
           {{ last ? 'Done' : 'Next ›' }}
         </button>
         <button v-if="!last" class="key skip" type="button" @click="emit('end')">Skip tour</button>
@@ -219,11 +219,6 @@ h2 {
   display: flex;
   gap: 6px;
   margin-top: 10px;
-}
-
-.next {
-  color: var(--starlight);
-  border-color: var(--tick);
 }
 
 /* Skipping is over on the right, away from Next. */

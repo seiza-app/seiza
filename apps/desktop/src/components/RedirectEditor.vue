@@ -2,13 +2,15 @@
 import type { GateSettings, GateWait, PassExpiry, Profile, SavedLink } from '@lock-in/core';
 import { defaultWaits, parseHttpUrl, redirectSettingsFor, waitLabel } from '@lock-in/core';
 import { computed, ref } from 'vue';
+import Icon from './Icon.vue';
 import NumberField from './NumberField.vue';
 import SegmentedControl from './SegmentedControl.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 
-// How a profile's redirect page lets you through to a redirected site, the same settings as the
-// extension's (RedirectSection.vue): the wait, a reason, the pass and what happens when it runs
-// out, and links to somewhere better to be. The if-then plan it shows is in Plan.
+// A profile's Redirect drawer: how its redirect page lets you through to a redirected site, the
+// same settings as the extension's (RedirectSection.vue): the wait, a reason, the pass and what
+// happens when it runs out, and links to somewhere better to be. The if-then plan it shows is in
+// Plan, and what the page is for is in the drawer's opening line.
 const props = defineProps<{ redirect: Profile['redirect'] | null }>();
 const emit = defineEmits<{ update: [gate: GateSettings, links: SavedLink[]] }>();
 
@@ -65,11 +67,6 @@ const removeLink = (id: string) =>
 
 <template>
   <div class="editor">
-    <p class="help intro">
-      When this profile redirects a site, you land on a Seiza page first. Once its wait is up you can go on to the site
-      with a short pass. The wait keeps counting if you leave the page to work.
-    </p>
-
     <div class="field">
       <div class="line">Wait before going on</div>
       <SegmentedControl
@@ -182,10 +179,15 @@ const removeLink = (id: string) =>
           </button>
         </li>
       </ul>
+      <!-- Fields can't draw the frame's corner ticks themselves, so labels around them do. -->
       <form class="add" @submit.prevent="addLink">
-        <input v-model="linkTitle" class="card" maxlength="100" placeholder="Name (optional)" aria-label="Link name" />
-        <input v-model="linkUrl" class="card" placeholder="docs.google.com/…" aria-label="Link address" />
-        <button class="card mono" type="submit" :disabled="!linkUrl.trim()">+ Add link</button>
+        <label class="card box">
+          <input v-model="linkTitle" maxlength="100" placeholder="Name (optional)" aria-label="Link name" />
+        </label>
+        <label class="card box">
+          <input v-model="linkUrl" placeholder="docs.google.com/…" aria-label="Link address" />
+        </label>
+        <button class="key" type="submit" :disabled="!linkUrl.trim()"><Icon name="plus" />Add link</button>
       </form>
       <p v-if="linkError" class="problem" role="alert">{{ linkError }}</p>
     </div>
@@ -193,22 +195,16 @@ const removeLink = (id: string) =>
 </template>
 
 <style scoped>
-.editor {
-  padding: 4px 0 8px;
-}
-
-.intro {
-  margin: 10px 0 4px;
-}
-
 .field {
   display: grid;
   gap: 6px;
-  padding: 10px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
 }
 
-.field + .field {
-  border-top: 1px dashed var(--line);
+.field:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .line {
@@ -216,23 +212,28 @@ const removeLink = (id: string) =>
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .line.sub {
   padding-left: 12px;
   color: var(--dim);
+  font-size: 13px;
+}
+
+.field :deep(.toggle) {
+  font-size: 14px;
 }
 
 .help {
   margin: 0;
-  color: var(--faint);
-  font-size: 11.5px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .links {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -244,12 +245,14 @@ const removeLink = (id: string) =>
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .link {
   display: grid;
   min-width: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .link b {
@@ -259,51 +262,42 @@ const removeLink = (id: string) =>
 .url {
   overflow: hidden;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .add {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.box {
+  display: flex;
+  flex: 1 1 120px;
+  min-width: 0;
 }
 
 input {
   flex: 1;
   min-width: 0;
-  padding: 7px 9px;
+  padding: 7px 10px;
   border: 0;
   outline: 0;
   background: none;
   color: var(--starlight);
-  font: 12px var(--mono);
+  font: inherit;
+  font-size: 13.5px;
 }
 
-input:focus {
-  --t: var(--tick-bright);
-}
-
-.add button {
-  flex: none;
-  padding: 6px 10px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.add button:not(:disabled):hover {
-  color: var(--starlight);
-}
-
-.add button:disabled {
-  cursor: default;
-  opacity: 0.5;
+input::placeholder {
+  color: var(--faint);
 }
 
 .problem {
   margin: 0;
-  color: var(--glint);
-  font-size: 11.5px;
+  color: #ffb3a8;
+  font-size: 12px;
 }
 </style>

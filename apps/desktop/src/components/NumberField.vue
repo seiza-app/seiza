@@ -35,24 +35,26 @@ function stepBy(direction: 1 | -1) {
 
 <style scoped>
 .stepper {
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   flex: none;
 }
 
 button {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
-  border-radius: 0;
+  border-radius: 2px;
   background: none;
-  color: var(--dim);
-  font: 12px var(--mono);
+  color: var(--act);
+  font: 14px var(--mono);
   transition: color 300ms;
 }
 
 button:hover:not(:disabled) {
-  color: var(--starlight);
+  background: var(--act-fill);
+  color: #dbe5ff;
 }
 
 button:disabled {
@@ -67,7 +69,7 @@ input {
   outline: 0;
   background: none;
   color: var(--starlight);
-  font: 500 12px var(--mono);
+  font: 500 13px var(--mono);
   text-align: center;
   appearance: textfield;
   -moz-appearance: textfield;

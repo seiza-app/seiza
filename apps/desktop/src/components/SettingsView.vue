@@ -3,6 +3,7 @@ import type { BlockerStatus, KnownBrowser, OwnQuote, SavedBackup, Settings, Upda
 import {
   backupDay,
   glowFor,
+  hotkeyLabel,
   importSummary,
   maxBackupBytes,
   maxOwnQuotes,
@@ -24,13 +25,21 @@ import {
   releasePage,
   removeBlocker,
   showBackup,
+  usePairing,
+  useSyncStatus,
 } from '../app';
 import GlowPicker from './GlowPicker.vue';
 import HotkeyField from './HotkeyField.vue';
+import Icon from './Icon.vue';
 import NumberField from './NumberField.vue';
+import Sheet from './Sheet.vue';
 import SyncSettings from './SyncSettings.vue';
+import Tile from './Tile.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 
+// Settings: a grid of tiles, each with what it's set to now, that open a drawer (Sheet.vue) for
+// that group of settings. Each drawer starts with a line on what it's for, and every setting in it
+// says what it does underneath.
 const props = defineProps<{
   settings: Settings;
   passesLeft: number;
@@ -56,29 +65,67 @@ const emit = defineEmits<{
 // Sample data is for trying the app while developing it, so release builds don't offer it.
 const development = import.meta.env.DEV;
 
-// The sections are numbered in order, like the weekly report's. Updates come first while a new
-// version is waiting, so it's easy to find from the dot on the Settings tab.
-const blocker = ref<BlockerStatus>();
-const newVersion = computed(() => props.updates?.available ?? undefined);
-const sections = computed(() => [
-  ...(newVersion.value ? ['updates'] : []),
-  'sessions',
-  'satellites',
-  'browsers',
-  ...(blocker.value?.supported ? ['blocking'] : []),
-  'sky',
-  'quotes',
-  'glow',
-  'tour',
-  'sync',
-  'backup',
-  ...(newVersion.value ? [] : ['updates']),
-  ...(development ? ['sample'] : []),
-]);
-const numbered = (section: string) => String(sections.value.indexOf(section) + 1).padStart(2, '0');
+type Drawer = 'sessions' | 'satellites' | 'browsers' | 'sky' | 'quotes' | 'sync' | 'backup' | 'updates' | 'sample';
+const drawer = ref<Drawer>();
+function open(which: Drawer) {
+  drawer.value = which;
+  // The helper may have been started or stopped outside the app since Settings opened.
+  if (which === 'browsers') void checkBlocker();
+}
+
+function save(patch: Partial<Settings>) {
+  emit('update:settings', { ...props.settings, ...patch });
+}
+
+const counted = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+// What each tile shows it's set to now.
+const sessionsNow = computed(
+  () =>
+    `${counted(props.settings.passesPerWeek, 'pass', 'passes')} a week · ${
+      props.settings.idleMinutes > 0 ? `ends after ${props.settings.idleMinutes} min away` : 'ending when away off'
+    }`,
+);
+const satellitesNow = computed(() =>
+  props.settings.satelliteHotkey ? `Hotkey ${hotkeyLabel(props.settings.satelliteHotkey, mac)}` : 'Hotkey off',
+);
+const browsersNow = computed(() => {
+  const names = props.browsers.map((browser) => browser.name);
+  if (names.length === 0) return 'None linked yet';
+  if (names.length === 1) return `${names[0]} linked`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} linked`;
+  return `${names.length} linked`;
+});
+const quotesNow = computed(() =>
+  props.ownQuotes.length ? `${counted(props.ownQuotes.length, 'quote')} of your own` : 'None yet',
+);
+
+// Sync's tile asks the core itself, since its drawer (SyncSettings.vue) is only there while open.
+// A computer asking to join waits on an answer here, so that's lit like a new version.
+const syncStatus = useSyncStatus();
+const pairing = usePairing();
+function host(address: string) {
+  try {
+    return new URL(address).host;
+  } catch {
+    return address;
+  }
+}
+const syncAsking = computed(() => pairing.value.phase === 'asking');
+const syncNow = computed(() => {
+  const phase = pairing.value;
+  if (phase.phase === 'asking') return `Add ${phase.deviceName}?`;
+  if (phase.phase === 'showing') return 'Showing a pairing code';
+  if (phase.phase === 'checking' || phase.phase === 'waiting') return 'Joining a group…';
+  const status = syncStatus.value;
+  if (!status) return undefined;
+  if (!status.server) return 'Off';
+  return status.problem ? "Couldn't sync last time" : `On · ${host(status.server)}`;
+});
 
 // Blocking without the extension needs a small helper, installed only when it's turned on. macOS
 // asks for an administrator's password then, in its own dialog.
+const blocker = ref<BlockerStatus>();
 const blockerBusy = ref(false);
 const blockerProblem = ref('');
 const checkBlocker = async () => (blocker.value = await blockerStatus());
@@ -107,10 +154,6 @@ function setBlocking(on: boolean) {
     if (!status?.installed || !status.upToDate || !status.running) await installBlocker();
     save({ blockWithoutExtension: true });
   });
-}
-
-function save(patch: Partial<Settings>) {
-  emit('update:settings', { ...props.settings, ...patch });
 }
 
 // Quotes of the user's own, for the Sky's quote for the day.
@@ -164,9 +207,18 @@ function bringIn(event: Event) {
 
 // New versions (updates.rs): the app checks once a day unless this is off, and Check now asks
 // straight away. Installing restarts the app, so it waits until a session ends.
+const newVersion = computed(() => props.updates?.available ?? undefined);
 const updateBusy = ref(false);
 const updateProblem = ref('');
 const checkedAt = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const updatesAbout = computed(() => {
+  const current = props.updates?.currentVersion;
+  if (!current) return 'Which version of Seiza you have, and getting the next one.';
+  if (newVersion.value) return `Seiza ${newVersion.value} is out. You have ${current}.`;
+  return props.updates?.checkedAt
+    ? `You have Seiza ${current}, the newest version.`
+    : `You have Seiza ${current}. It hasn't looked for a newer one yet.`;
+});
 
 async function withUpdates(action: () => Promise<unknown>) {
   updateBusy.value = true;
@@ -203,9 +255,58 @@ const glowHelp = computed(() => {
 </script>
 
 <template>
-  <section class="settings card panel">
-    <section class="read" aria-labelledby="sessions">
-      <h2 id="sessions" class="mono">{{ numbered('sessions') }} — Sessions</h2>
+  <section class="settings" aria-label="Settings">
+    <div class="tiles">
+      <Tile icon="pass" label="Sessions" :value="sessionsNow" @click="open('sessions')" />
+      <Tile icon="sat" label="Satellites" :value="satellitesNow" @click="open('satellites')" />
+      <Tile icon="globe" label="Browsers" :value="browsersNow" data-tour="browsers" @click="open('browsers')" />
+      <Tile
+        icon="sky"
+        label="Sky"
+        :value="`Battery saver ${settings.batterySaver ? 'on' : 'off'} · ${glow.name} glow`"
+        @click="open('sky')"
+      />
+      <Tile icon="quote" label="Your quotes" :value="quotesNow" @click="open('quotes')" />
+      <Tile icon="sync" label="Sync" :value="syncNow" @click="open('sync')">
+        <template v-if="syncAsking"><span class="dot new" aria-hidden="true" />{{ syncNow }}</template>
+      </Tile>
+      <Tile icon="box" label="Backup" value="Save or load a copy" @click="open('backup')" />
+      <Tile icon="update" label="Updates" @click="open('updates')">
+        <template v-if="updates?.installing">Installing {{ newVersion }}…</template>
+        <template v-else-if="newVersion"
+          ><span class="dot new" aria-hidden="true" />Seiza {{ newVersion }} is out</template
+        >
+        <template v-else-if="updates?.checkedAt">Up to date · {{ updates.currentVersion }}</template>
+        <template v-else-if="updates">Seiza {{ updates.currentVersion }}</template>
+      </Tile>
+      <Tile v-if="development" icon="star" label="Sample data" value="Dev builds only" wide @click="open('sample')" />
+    </div>
+
+    <p class="mono section-label">Help</p>
+    <div class="tiles">
+      <!-- Starts the tour rather than opening a drawer. -->
+      <Tile
+        icon="help"
+        label="Take the tour again"
+        value="A quick look around Seiza, a step at a time"
+        wide
+        :opens="false"
+        @click="emit('tour')"
+      />
+    </div>
+
+    <button class="key done" type="button" @click="emit('close')">Done · Back to the sky</button>
+    <p class="colophon mono">Seiza · AGPL-3.0 · Collects nothing</p>
+    <p class="support">
+      <a :href="supportUrl" @click.prevent="openUrl(supportUrl)">Support Seiza on Ko-fi ↗</a>
+    </p>
+
+    <Sheet
+      v-if="drawer === 'sessions'"
+      title="Sessions"
+      about="How every session behaves, whichever profile it uses."
+      @close="drawer = undefined"
+    >
       <div class="field">
         <div class="line">
           Emergency passes per week
@@ -218,9 +319,12 @@ const glowHelp = computed(() => {
             @update:model-value="save({ passesPerWeek: $event })"
           />
         </div>
-        <span class="mono status"
-          ><span class="dot pass" aria-hidden="true" />Left now <b>{{ String(passesLeft).padStart(2, '0') }}</b></span
-        >
+        <div class="line sub">
+          Left now
+          <span class="mono status"
+            ><span class="dot pass" aria-hidden="true" /><b>{{ String(passesLeft).padStart(2, '0') }}</b></span
+          >
+        </div>
         <p class="help">
           For ending a Hard session before its timer is done. Each one comes back 7 days after it's used. During a Hard
           session this can only go down.
@@ -232,7 +336,7 @@ const glowHelp = computed(() => {
           :model-value="settings.idleMinutes > 0"
           @update:model-value="save({ idleMinutes: $event ? 15 : 0 })"
         />
-        <div v-if="settings.idleMinutes > 0" class="line">
+        <div v-if="settings.idleMinutes > 0" class="line sub">
           After
           <NumberField
             label="Minutes away before a session ends"
@@ -249,10 +353,14 @@ const glowHelp = computed(() => {
           been away from all of them.
         </p>
       </div>
-    </section>
+    </Sheet>
 
-    <section class="read" aria-labelledby="satellites">
-      <h2 id="satellites" class="mono">{{ numbered('satellites') }} — Satellites</h2>
+    <Sheet
+      v-if="drawer === 'satellites'"
+      title="Satellites"
+      about="Satellites are thoughts you park for later, so they don't pull you out of what you're doing. They wait in orbit while you focus, then come back later."
+      @close="drawer = undefined"
+    >
       <div class="field">
         <HotkeyField :hotkey="settings.satelliteHotkey" />
         <p class="help">
@@ -262,34 +370,41 @@ const glowHelp = computed(() => {
           other apps use. The menu bar can always open the box too.
         </p>
       </div>
-    </section>
+    </Sheet>
 
-    <section class="read" aria-labelledby="browsers" data-tour="browsers">
-      <h2 id="browsers" class="mono">{{ numbered('browsers') }} — Browsers</h2>
-      <ul v-if="browsers.length" class="browsers">
-        <li v-for="browser in browsers" :key="browser.path">
-          <span class="name" :title="browser.path">{{ browser.name }}</span>
-          <span class="mono status"><span class="dot" aria-hidden="true" />Linked</span>
-          <button
-            class="key"
-            type="button"
-            :disabled="sessionRunning"
-            :aria-label="`Forget ${browser.name}`"
-            @click="emit('forget-browser', browser.path)"
-          >
-            Forget
-          </button>
-        </li>
-      </ul>
-      <p v-else class="none">None yet. Browsers show up here once the Seiza extension links to this app.</p>
-      <p class="help">
-        During a session whose profile tames sites, if one of these runs without the extension, Seiza warns you.
-        {{
-          sessionRunning
-            ? 'Browsers can be forgotten once this session ends.'
-            : "Forget a browser you've stopped using."
-        }}
-      </p>
+    <Sheet
+      v-if="drawer === 'browsers'"
+      title="Browsers"
+      about="Browsers that have Seiza's extension link to this app by themselves. Sites are tamed, redirected and restricted through it."
+      @close="drawer = undefined"
+    >
+      <div class="field">
+        <div class="line">Linked browsers</div>
+        <ul v-if="browsers.length" class="list">
+          <li v-for="browser in browsers" :key="browser.path">
+            <span class="name" :title="browser.path">{{ browser.name }}</span>
+            <span class="mono status"><span class="dot" aria-hidden="true" />Linked</span>
+            <button
+              class="key"
+              type="button"
+              :disabled="sessionRunning"
+              :aria-label="`Forget ${browser.name}`"
+              @click="emit('forget-browser', browser.path)"
+            >
+              Forget
+            </button>
+          </li>
+        </ul>
+        <p v-else class="none">None yet. Browsers show up here once the Seiza extension links to this app.</p>
+        <p class="help">
+          During a session whose profile tames sites, if one of these runs without the extension, Seiza warns you.
+          {{
+            sessionRunning
+              ? 'Browsers can be forgotten once this session ends.'
+              : "Forget a browser you've stopped using."
+          }}
+        </p>
+      </div>
       <div class="field">
         <ToggleSwitch
           label="Close browsers without the extension"
@@ -301,11 +416,7 @@ const glowHelp = computed(() => {
           be turned off.
         </p>
       </div>
-    </section>
-
-    <section v-if="blocker?.supported" class="read" aria-labelledby="blocking">
-      <h2 id="blocking" class="mono">{{ numbered('blocking') }} — Blocking without the extension</h2>
-      <div class="field">
+      <div v-if="blocker?.supported" class="field">
         <ToggleSwitch
           label="Block restricted sites in every browser and app"
           :disabled="blockerBusy"
@@ -324,32 +435,31 @@ const glowHelp = computed(() => {
             During a Hard session this can't be turned off.</template
           >
         </p>
+        <p v-if="blocker.installed" class="mono status-line">
+          <span class="dot" :class="{ off: !blocker.running }" aria-hidden="true" />
+          Helper
+          {{ blocker.running ? (blocker.upToDate ? 'running' : 'running an older version') : 'installed, not running' }}
+        </p>
+        <div v-if="blocker.installed" class="keys">
+          <button
+            v-if="!blocker.upToDate || !blocker.running"
+            class="key"
+            type="button"
+            :disabled="blockerBusy"
+            @click="withBlocker(installBlocker)"
+          >
+            {{ blocker.running ? 'Update the helper' : 'Reinstall the helper' }}
+          </button>
+          <button class="key" type="button" :disabled="blockerBusy" @click="withBlocker(removeBlocker)">
+            Remove the helper
+          </button>
+        </div>
+        <p v-if="blockerBusy" class="help" role="status">Waiting for macOS…</p>
+        <p v-if="blockerProblem" class="help problem" role="alert">{{ blockerProblem }}</p>
       </div>
-      <p v-if="blocker.installed" class="mono status-line">
-        <span class="dot" :class="{ off: !blocker.running }" aria-hidden="true" />
-        Helper
-        {{ blocker.running ? (blocker.upToDate ? 'running' : 'running an older version') : 'installed, not running' }}
-      </p>
-      <div v-if="blocker.installed" class="keys">
-        <button
-          v-if="!blocker.upToDate || !blocker.running"
-          class="key"
-          type="button"
-          :disabled="blockerBusy"
-          @click="withBlocker(installBlocker)"
-        >
-          {{ blocker.running ? 'Update the helper' : 'Reinstall the helper' }}
-        </button>
-        <button class="key" type="button" :disabled="blockerBusy" @click="withBlocker(removeBlocker)">
-          Remove the helper
-        </button>
-      </div>
-      <p v-if="blockerBusy" class="help">Waiting for macOS…</p>
-      <p v-if="blockerProblem" class="help problem" role="alert">{{ blockerProblem }}</p>
-    </section>
+    </Sheet>
 
-    <section class="read" aria-labelledby="sky">
-      <h2 id="sky" class="mono">{{ numbered('sky') }} — Sky</h2>
+    <Sheet v-if="drawer === 'sky'" title="Sky" about="How your night sky looks and runs." @close="drawer = undefined">
       <div class="field">
         <ToggleSwitch
           label="Battery saver"
@@ -361,27 +471,43 @@ const glowHelp = computed(() => {
           while this window isn't the one you're using, and stops when it's closed.
         </p>
       </div>
-    </section>
+      <div class="field">
+        <div class="line">
+          <span
+            >Glow color <span class="faint">· {{ glow.name }}</span
+            ><span v-if="glow.hours > 0" class="faint mono"> · {{ glow.hours.toLocaleString() }} hours</span></span
+          >
+          <GlowPicker :glows="glows" :picked="glow.id" @pick="save({ glow: $event })" />
+        </div>
+        <p class="help">{{ glowHelp }}</p>
+      </div>
+    </Sheet>
 
-    <section class="read" aria-labelledby="quotes">
-      <h2 id="quotes" class="mono">{{ numbered('quotes') }} — Your quotes</h2>
-      <ul v-if="ownQuotes.length" class="quotes">
-        <li v-for="quote in ownQuotes" :key="quote.id">
-          <span class="quote"
-            >{{ quote.text }}<span v-if="quote.author" class="faint mono"> · {{ quote.author }}</span></span
-          >
-          <button
-            class="key"
-            type="button"
-            :aria-label="`Remove the quote “${quote.text}”`"
-            @click="emit('remove-quote', quote.id)"
-          >
-            Remove
-          </button>
-        </li>
-      </ul>
-      <p v-else class="none">None yet. Seiza's own quotes take turns until you add some.</p>
-      <form class="add-quote" @submit.prevent="addQuote">
+    <Sheet
+      v-if="drawer === 'quotes'"
+      title="Your quotes"
+      about="Lines that get you back to work. They're mixed in with Seiza's own for the Sky's quote of the day, and picked more often."
+      @close="drawer = undefined"
+    >
+      <div class="field">
+        <ul v-if="ownQuotes.length" class="list">
+          <li v-for="quote in ownQuotes" :key="quote.id">
+            <span class="quote"
+              >{{ quote.text }}<span v-if="quote.author" class="faint"> · {{ quote.author }}</span></span
+            >
+            <button
+              class="key"
+              type="button"
+              :aria-label="`Remove the quote “${quote.text}”`"
+              @click="emit('remove-quote', quote.id)"
+            >
+              Remove
+            </button>
+          </li>
+        </ul>
+        <p v-else class="none">None yet. Seiza's own quotes take turns until you add some.</p>
+      </div>
+      <form class="field" @submit.prevent="addQuote">
         <!-- An input can't draw the frame's corner ticks itself, so a label around it does. -->
         <label class="card box">
           <input
@@ -391,7 +517,7 @@ const glowHelp = computed(() => {
             aria-label="Quote"
           />
         </label>
-        <span class="add-row">
+        <span class="row">
           <label class="card box">
             <input
               v-model="quoteAuthor"
@@ -400,55 +526,37 @@ const glowHelp = computed(() => {
               aria-label="Who said it"
             />
           </label>
-          <button class="card mono" type="submit" :disabled="!quoteText.trim() || quotesFull">+ Add quote</button>
+          <button class="key" type="submit" :disabled="!quoteText.trim() || quotesFull"><Icon name="plus" />Add</button>
         </span>
+        <p v-if="quotesFull" class="help">
+          That's the most quotes Seiza keeps ({{ maxOwnQuotes }}). Remove one to add another.
+        </p>
       </form>
-      <p class="help">
-        {{
-          quotesFull
-            ? `That's the most quotes Seiza keeps (${maxOwnQuotes}). Remove one to add another.`
-            : "Mixed in with Seiza's own for the Sky's quote of the day, and picked more often."
-        }}
-      </p>
-    </section>
+    </Sheet>
 
-    <section class="read" aria-labelledby="glow">
-      <h2 id="glow" class="mono">{{ numbered('glow') }} — Glow color</h2>
-      <div class="field">
-        <div class="line">
-          <span
-            >{{ glow.name }}<span v-if="glow.hours === 0" class="faint mono"> · default</span
-            ><span v-else class="faint mono"> · {{ glow.hours.toLocaleString() }} hours</span></span
-          >
-          <GlowPicker :glows="glows" :picked="glow.id" @pick="save({ glow: $event })" />
-        </div>
-        <p class="help">{{ glowHelp }}</p>
-      </div>
-    </section>
+    <Sheet
+      v-if="drawer === 'sync'"
+      title="Sync"
+      about="Keeps your profiles, satellites, sky and week the same on all your computers. Seiza syncs through a small server you run yourself, and everything is encrypted on this computer first, so the server only sees when and how much."
+      @close="drawer = undefined"
+    >
+      <SyncSettings />
+    </Sheet>
 
-    <section class="read" aria-labelledby="tour">
-      <h2 id="tour" class="mono">{{ numbered('tour') }} — Tour</h2>
-      <div class="field">
-        <div class="line">
-          A quick look around
-          <button class="key" type="button" @click="emit('tour')">Take the tour</button>
-        </div>
-        <p class="help">Five short steps: the sky, starting a session, profiles, satellites and your browser.</p>
-      </div>
-    </section>
-
-    <SyncSettings :number="numbered('sync')" />
-
-    <section class="read" aria-labelledby="backup">
-      <h2 id="backup" class="mono">{{ numbered('backup') }} — Backup</h2>
+    <Sheet
+      v-if="drawer === 'backup'"
+      title="Backup"
+      about="Everything in one file: your profiles, settings and quotes, and everything your sky and weekly report are made from. Keep it somewhere only you can open."
+      @close="drawer = undefined"
+    >
       <div class="field">
         <div class="line">
           Everything in one file
-          <button class="key" type="button" :disabled="backupBusy" @click="saveBackup">Export</button>
+          <button class="key" type="button" :disabled="backupBusy" @click="saveBackup">Save a copy</button>
         </div>
         <p class="help">
-          Your profiles, settings and quotes, and everything your sky and weekly report are made from: sessions, goals,
-          trips to sites and satellites, with what they say. Keep it somewhere only you can open.
+          Sessions, goals, trips to sites and satellites are all in it, with what they say, as well as your profiles,
+          settings and quotes.
         </p>
         <p v-if="saved" class="status-line">
           <span class="dot" aria-hidden="true" />
@@ -464,7 +572,7 @@ const glowHelp = computed(() => {
         <div class="line">
           Bring in a backup
           <button class="key" type="button" :disabled="backupBusy || sessionRunning" @click="picker?.click()">
-            Import…
+            Load from a file…
           </button>
           <input ref="picker" type="file" accept=".json,application/json" hidden @change="bringIn" />
         </div>
@@ -473,13 +581,12 @@ const glowHelp = computed(() => {
           and its settings replace these, but the satellite hotkey and blocking stay as they're set on this computer.
           {{ sessionRunning ? 'Importing waits until this session ends.' : '' }}
         </p>
+        <p v-if="backupNote" class="help note" role="status">{{ backupNote }}</p>
+        <p v-if="backupProblem" class="help problem" role="alert">{{ backupProblem }}</p>
       </div>
-      <p v-if="backupNote" class="help note" role="status">{{ backupNote }}</p>
-      <p v-if="backupProblem" class="help problem" role="alert">{{ backupProblem }}</p>
-    </section>
+    </Sheet>
 
-    <section class="read" :class="{ first: newVersion }" aria-labelledby="updates">
-      <h2 id="updates" class="mono">{{ numbered('updates') }} — Updates</h2>
+    <Sheet v-if="drawer === 'updates'" title="Updates" :about="updatesAbout" @close="drawer = undefined">
       <div class="field">
         <p v-if="newVersion" class="status-line">
           <span class="dot new" aria-hidden="true" />
@@ -496,7 +603,7 @@ const glowHelp = computed(() => {
         <div class="keys">
           <button
             v-if="newVersion && updates?.canInstall"
-            class="key next"
+            class="key primary"
             type="button"
             :disabled="updateBusy || sessionRunning || updates.installing"
             @click="withUpdates(installUpdate)"
@@ -536,81 +643,88 @@ const glowHelp = computed(() => {
           beyond what any web request does. A new version is offered once on the Sky, then waits here.
         </p>
       </div>
-    </section>
+    </Sheet>
 
-    <section v-if="development" class="read" aria-labelledby="sample">
-      <h2 id="sample" class="mono">{{ numbered('sample') }} — Sample data <span class="faint">· dev builds</span></h2>
+    <Sheet
+      v-if="development && drawer === 'sample'"
+      title="Sample data"
+      about="Six weeks of made-up sessions, for trying the sky and the weekly report. Only dev builds have this."
+      @close="drawer = undefined"
+    >
       <div class="field">
         <div class="line">
           Six weeks of made-up sessions
-          <span class="buttons">
+          <span class="keys">
             <button class="key" type="button" @click="emit('sample-data', 'add')">Add</button>
             <button class="key" type="button" @click="emit('sample-data', 'remove')">Remove</button>
           </span>
         </div>
-        <p class="help">
-          For trying the sky and the weekly report. Sample sessions are marked, so Remove takes them all out and leaves
-          your own.
-        </p>
+        <p class="help">Sample sessions are marked, so Remove takes them all out and leaves your own.</p>
       </div>
-    </section>
-
-    <button class="card done mono" type="button" @click="emit('close')">Done · Back to the sky</button>
-    <p class="colophon mono">Seiza · AGPL-3.0 · Collects nothing</p>
-    <p class="support">
-      <a class="mono" :href="supportUrl" @click.prevent="openUrl(supportUrl)">Support Seiza on Ko-fi ↗</a>
-    </p>
+    </Sheet>
   </section>
 </template>
 
 <style scoped>
-/* Everything sits in one dark frame, so it reads well over a busy part of the sky. */
 .settings {
   display: flex;
   flex-direction: column;
-  padding: 0 14px 12px;
+  padding-bottom: 12px;
 }
 
-/* Updates move to the top while a new version is waiting. */
-.first {
-  order: -1;
+/* A small glowing dot on a tile that's waiting on you: a new version, or a computer asking to
+   join. */
+.tiles .dot.new {
+  margin: 0 6px 1px 0;
+  vertical-align: middle;
 }
 
-/* Numbered sections, like the weekly report's. Their fields have dashed lines between them, so
-   each section starts with room above it and a heading that trails off in a ruled line of the
-   glow color, which reads as a new part at a glance. */
-.read {
-  padding: 22px 0 4px;
+/* The page's own lines sit straight on the sky, so they carry a dark glow behind them. */
+.done {
+  align-self: center;
+  margin-top: 20px;
 }
 
-h2 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 4px;
+.colophon,
+.support {
+  margin: 12px 0 0;
+  text-align: center;
+  text-shadow: 0 0 8px rgb(8 11 22 / 0.9);
+}
+
+/* Quiet, like the colophon above it: no nags anywhere else. */
+.support {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+.support a {
   color: var(--dim);
-  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-color: var(--act-line);
+  text-underline-offset: 3px;
+  transition: color 300ms;
 }
 
-h2::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, var(--tick), transparent);
+.support a:hover,
+.support a:focus-visible {
+  color: var(--act);
 }
 
-.faint {
-  color: var(--faint);
-}
-
+/* Inside a drawer: each setting is a field, with a hairline between them, and what it does
+   underneath. */
 .field {
   display: grid;
-  gap: 6px;
-  padding: 10px 0;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.field:not(.field + .field) {
+  padding-top: 0;
 }
 
 .field + .field {
-  border-top: 1px dashed var(--line);
+  border-top: 1px solid var(--line);
 }
 
 .line {
@@ -618,13 +732,29 @@ h2::after {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  font-size: 12.5px;
+  font-size: 13.5px;
+}
+
+.line.sub {
+  padding-left: 12px;
+  color: var(--dim);
+  font-size: 13px;
 }
 
 .help {
   margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.faint {
   color: var(--faint);
-  font-size: 11.5px;
+}
+
+.none {
+  margin: 0;
+  font-size: 13px;
 }
 
 .status {
@@ -633,138 +763,84 @@ h2::after {
   gap: 6px;
 }
 
-.dot.pass {
+.dot.pass,
+.dot.new {
   --c: var(--glow);
-}
-
-.browsers {
-  margin: 4px 0 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.browsers li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 12.5px;
-}
-
-.name {
-  flex: 1;
-}
-
-.key:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* The blocker's helper: whether it's running, and keys to update or remove it. */
-.status-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 2px 0 8px;
 }
 
 .dot.off {
   --c: var(--faint);
 }
 
-.dot.new {
-  --c: var(--glow);
-}
-
-.version {
-  font-size: 12.5px;
-}
-
-.keys .next {
-  color: var(--starlight);
-  border-color: var(--tick);
-}
-
-.keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.problem {
-  margin-bottom: 10px;
-  color: var(--glint);
-}
-
-/* What the last export or import did. The file's name keeps its own capitals, unlike mono text. */
-.saved {
-  flex: 1;
-  font-size: 12px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.note {
-  margin-bottom: 10px;
-  color: var(--dim);
-}
-
-.none {
-  margin: 6px 0 8px;
-  font-size: 12.5px;
-}
-
-.buttons {
-  display: flex;
-  gap: 6px;
-}
-
-/* Your quotes: each with Remove, then a box to add one. */
-.quotes {
-  margin: 6px 0 4px;
+/* Linked browsers and your quotes: a row each, with its key at the end. */
+.list {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.quotes li {
+.list li {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 0;
-  border-bottom: 1px dashed var(--line);
-  font-size: 12.5px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
 }
 
+.name,
 .quote {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.add-quote {
-  display: grid;
-  gap: 8px;
-  margin: 10px 0 8px;
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
 }
 
-.add-row {
+.version {
+  font-size: 13px;
+}
+
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.problem {
+  color: #ffb3a8;
+}
+
+.note {
+  color: var(--starlight);
+}
+
+/* What the last export did. The file's name keeps its own capitals. */
+.saved {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.row {
   display: flex;
   gap: 8px;
 }
 
+/* An input can't draw the frame's corner ticks itself, so a label around it does. */
 .box {
   display: flex;
   flex: 1;
   min-width: 0;
 }
 
-.box:focus-within {
-  --t: var(--tick-bright);
-}
-
-.add-quote input {
+.box input {
   flex: 1;
   min-width: 0;
   padding: 8px 10px;
@@ -772,59 +848,13 @@ h2::after {
   outline: 0;
   background: none;
   color: var(--starlight);
-  font: 12px var(--mono);
+  font:
+    13px system-ui,
+    -apple-system,
+    sans-serif;
 }
 
-.add-quote button {
-  padding: 6px 10px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.add-quote button:not(:disabled):hover {
-  color: var(--starlight);
-}
-
-.add-quote button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-
-.done {
-  display: block;
-  margin: 16px auto 0;
-  padding: 6px 12px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.done:hover {
-  color: var(--starlight);
-}
-
-.colophon {
-  margin: 12px 0 4px;
-  text-align: center;
-}
-
-/* Quiet, like the colophon above it: no nags anywhere else. */
-.support {
-  margin: 0 0 4px;
-  text-align: center;
-}
-
-.support a {
+.box input::placeholder {
   color: var(--faint);
-  text-decoration: underline;
-  text-decoration-color: var(--tick);
-  text-underline-offset: 3px;
-  transition: color 300ms;
-}
-
-.support a:hover,
-.support a:focus-visible {
-  color: var(--starlight);
 }
 </style>

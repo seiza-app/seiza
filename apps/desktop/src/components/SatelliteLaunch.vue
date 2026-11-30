@@ -60,7 +60,7 @@ const hint = computed(
       >
     </span>
     <span v-if="hotkeyText" class="key hotkey" aria-hidden="true">{{ hotkeyText }}</span>
-    <button class="mono" type="submit" :disabled="!text.trim()">↵ Launch</button>
+    <button class="key" type="submit" :disabled="!text.trim()">Launch</button>
   </form>
 </template>
 
@@ -202,19 +202,9 @@ input.clearing::placeholder {
   }
 }
 
-button {
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  transition: color 300ms;
-}
-
-button:hover:not(:disabled) {
-  color: var(--starlight);
-}
-
-button:disabled {
-  cursor: default;
+/* Launch only lights up once there's something to launch. */
+.key:disabled {
+  opacity: 0.45;
 }
 
 @media (prefers-reduced-motion: reduce) {

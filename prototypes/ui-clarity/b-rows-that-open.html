@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>B · Rows that open</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      /* B · Rows that open. Fewer things on screen at once: every page is a short list of rows, each
+         showing what it's set to now, with a › that says "this opens". A row opens its own page with
+         a way back at the top, so a profile's sites, or a site's toggles, get the whole window. */
+      :root {
+        --act: #b9ccff;
+        --act-line: rgb(185 204 255 / 0.3);
+        --act-fill: rgb(185 204 255 / 0.09);
+      }
+
+      /* The page nav: plain words with a line under the page you're on, like tabs on a folder. */
+      nav.pages {
+        display: flex;
+        gap: 18px;
+        margin: 12px 0 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      nav.pages button {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 0 8px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+      nav.pages button:hover {
+        color: var(--starlight);
+      }
+      nav.pages button[aria-current='page'] {
+        color: var(--starlight);
+        box-shadow: inset 0 -2px 0 var(--glow);
+      }
+
+      .back {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        margin: 0 0 6px -4px;
+        padding: 4px 6px 4px 2px;
+        border-radius: 6px;
+        color: var(--act);
+        font-size: 13px;
+      }
+      .back:hover {
+        background: var(--act-fill);
+      }
+      h2.title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0;
+        font-size: 20px;
+        font-weight: 500;
+      }
+      .lede {
+        margin: 4px 0 14px;
+        color: var(--dim);
+        font-size: 12.5px;
+      }
+      .group-label {
+        margin: 18px 2px 6px;
+      }
+
+      /* A group of rows in one frame. Each row is a button, the whole width: a label, what it's set
+         to, and a ›. */
+      .rows {
+        display: grid;
+      }
+      .rows > * + * {
+        border-top: 1px solid var(--line);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: auto 1fr auto auto;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        text-align: left;
+        font-size: 14px;
+        transition: background-color 200ms;
+      }
+      button.row:hover {
+        background: var(--act-fill);
+      }
+      .row > .i:first-child {
+        color: var(--dim);
+      }
+      .row .value {
+        overflow: hidden;
+        color: var(--dim);
+        font-size: 12.5px;
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row .go {
+        color: var(--act);
+      }
+      .row.plain {
+        grid-template-columns: 1fr auto;
+      }
+      .row.danger {
+        color: #ffb3a8;
+      }
+      .row .sub {
+        display: block;
+        color: var(--dim);
+        font-size: 12px;
+      }
+
+      /* Profiles list */
+      .profile-row {
+        grid-template-columns: auto 1fr auto auto;
+        min-height: 58px;
+      }
+      .profile-row b {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .count {
+        color: var(--c);
+        font: 300 17px var(--mono);
+      }
+
+      /* Levels for a site, as a list you pick from, each one explained. */
+      .choice {
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        padding: 10px 12px;
+      }
+      .radio {
+        width: 16px;
+        height: 16px;
+        margin-top: 1px;
+        border: 1px solid var(--act-line);
+        border-radius: 50%;
+      }
+      [aria-checked='true'] .radio {
+        border-color: var(--glow);
+        background: radial-gradient(circle, var(--glow) 0 4px, transparent 4.5px);
+      }
+      .level {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .level::before {
+        content: '';
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--l);
+      }
+
+      .switch {
+        position: relative;
+        width: 34px;
+        height: 20px;
+        border: 1px solid var(--act-line);
+        border-radius: 10px;
+      }
+      .switch::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--act);
+        transition: translate 250ms var(--ease);
+      }
+      .switch[aria-checked='true'] {
+        background: rgb(185 204 255 / 0.25);
+      }
+      .switch[aria-checked='true']::after {
+        translate: 14px 0;
+        background: var(--starlight);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border: 1px solid var(--act-line);
+        border-radius: 6px;
+        color: var(--act);
+        font-size: 13px;
+      }
+      .btn:hover {
+        background: var(--act-fill);
+      }
+      .btn.primary {
+        background: var(--act-fill);
+      }
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--act-line);
+        border-radius: 6px;
+      }
+      .stepper button {
+        width: 28px;
+        height: 28px;
+        color: var(--act);
+      }
+      .stepper span {
+        min-width: 56px;
+        text-align: center;
+        font: 13px var(--mono);
+      }
+      .help {
+        margin: 8px 2px 0;
+        color: var(--dim);
+        font-size: 12px;
+      }
+
+      /* Sky */
+      .starts {
+        display: grid;
+        gap: 8px;
+      }
+      .start {
+        grid-template-columns: auto 1fr auto;
+      }
+      .start b {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .start .mono {
+        margin-left: 6px;
+      }
+      .start .go {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 13px;
+      }
+      .satellite {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 8px;
+        padding: 10px 12px;
+        color: var(--faint);
+        font-size: 13px;
+      }
+      .satellite .btn {
+        margin-left: auto;
+        padding: 3px 10px;
+      }
+      .explore {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 10px 0 2px;
+        color: var(--act);
+        font-size: 12.5px;
+      }
+
+      .slide {
+        animation: in 320ms var(--ease);
+      }
+      .slide.back-in {
+        animation-name: out;
+      }
+      @keyframes in {
+        from {
+          opacity: 0;
+          translate: 18px 0;
+        }
+      }
+      @keyframes out {
+        from {
+          opacity: 0;
+          translate: -18px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <main>
+      <div class="top">
+        <span class="wordmark">seiza<small>せいざ</small></span>
+        <span class="mono">Stars <b>041</b> · Stardust <b>3,920</b></span>
+      </div>
+      <nav class="pages" aria-label="Pages"></nav>
+      <div class="page" id="page"></div>
+    </main>
+
+    <script src="../ui-redesign/sky.js"></script>
+    <script src="shared.js"></script>
+    <script>
+      const S = window.Seiza;
+      const levelColor = { allowed: '#7c84a3', tamed: '#9fe3c9', redirected: '#f5c86b', restricted: '#ff9f9f' };
+      const levelLabel = Object.fromEntries(S.levels.map((l) => [l.id, l.label]));
+      const state = { screen: 'sky', stack: [], levels: {}, dir: 'in' };
+      S.sites.forEach((site) => (state.levels[site.name] = site.level));
+      const writing = S.profiles[0];
+      const pages = [
+        ['sky', 'Sky', 'sky'],
+        ['week', 'Your week', 'week'],
+        ['profiles', 'Profiles', 'profiles'],
+        ['settings', 'Settings', 'settings'],
+      ];
+
+      const go = (to) => `${icon('chev', 'go')}`;
+      const back = (label) => `<button class="back" data-back>${icon('back')}${label}</button>`;
+      const sw = (on) => `<button class="switch" role="switch" aria-checked="${on}" data-switch></button>`;
+
+      function sky() {
+        return `
+          <div class="today">
+            <h2>${S.today.date}</h2>
+            <q>${S.today.quote}</q>
+            <p class="mono">— ${S.today.by} · Today <b>0m</b></p>
+          </div>
+          <div class="spacer"></div>
+          <p class="mono" style="margin:0 2px 6px">Start a session</p>
+          <div class="card rows">
+            ${S.profiles
+              .map(
+                (p) => `<button class="row start"><span class="dot" style="--c:${p.color}"></span>
+                  <span><b>${p.name}</b><span class="mono">${p.length}${p.strictness ? ' · ' + p.strictness : ''}</span></span>
+                  <span class="go">${icon('play')}Start</span></button>`,
+              )
+              .join('')}
+          </div>
+          <div class="card satellite">${icon('sat')}Park a thought for later<button class="btn">Launch</button></div>
+          <button class="explore">${icon('sky')}Explore the sky</button>`;
+      }
+
+      // Profiles, as a stack of pages: the list › a profile › one of its settings › one site.
+      const views = {
+        list: () => `
+          <p class="lede" style="margin-top:0">How each session works. Sessions start from the Sky.</p>
+          <div class="card rows">
+            ${S.profiles
+              .map(
+                (p) => `<button class="row profile-row" style="--c:${p.color}" data-push="profile">
+                  <span class="dot"></span>
+                  <span><b>${p.name}</b><span class="mono">${p.length}${p.strictness ? ' · ' + p.strictness : ''} · ${p.sites} sites</span></span>
+                  <span class="count">${String(p.stars).padStart(2, '0')}</span>${go()}</button>`,
+              )
+              .join('')}
+            <button class="row plain" style="color:var(--act)"><span style="display:flex;gap:8px;align-items:center">${icon('plus')}New profile</span></button>
+          </div>
+          <p class="mono group-label">Between sessions</p>
+          <div class="card rows">
+            <button class="row">${icon('moon')}<span>No session<span class="sub">How sites look with nothing running</span></span><span class="value">Reddit tamed</span>${go()}</button>
+          </div>
+          <p class="mono group-label">Tidy up</p>
+          <div class="card rows">
+            <button class="row">${icon('profiles')}<span>Reorder or delete profiles</span><span></span>${go()}</button>
+            <button class="row">${icon('sync')}<span>Reset starter profiles</span><span></span>${go()}</button>
+          </div>`,
+
+        profile: () => `
+          ${back('Profiles')}
+          <h2 class="title"><span class="dot" style="--c:${writing.color}"></span>${writing.name}</h2>
+          <p class="mono" style="margin:2px 0 14px">${writing.stars} stars · started from the Sky</p>
+          <p class="mono group-label" style="margin-top:0">During a session</p>
+          <div class="card rows">
+            ${S.panels
+              .slice(0, 5)
+              .map(
+                (p) =>
+                  `<button class="row" data-push="${p.id}">${icon(p.icon)}<span>${p.id === 'redirect' ? 'Redirect page' : p.id === 'plan' ? 'If-then plan' : p.label}</span><span class="value">${p.value}</span>${go()}</button>`,
+              )
+              .join('')}
+          </div>
+          <p class="mono group-label">This profile</p>
+          <div class="card rows">
+            <button class="row" data-push="profile-name">${icon('star')}<span>Name and star color</span><span class="value">Writing</span>${go()}</button>
+            <button class="row"><span></span><span>Duplicate</span><span></span><span></span></button>
+            <button class="row danger"><span></span><span>Delete Writing…</span><span></span><span></span></button>
+          </div>`,
+
+        sites: () => `
+          ${back('Writing')}
+          <h2 class="title">Sites</h2>
+          <p class="lede">What happens to each site during a Writing session. Pick one to change it.</p>
+          <div class="card rows">
+            ${S.sites
+              .map(
+                (s) =>
+                  `<button class="row" data-push="site:${s.name}"><span></span><span>${s.name}${s.pages ? '<span class="sub">+ 1 page rule</span>' : ''}</span><span class="value"><span class="level" style="--l:${levelColor[state.levels[s.name]]}">${levelLabel[state.levels[s.name]]}</span></span>${go()}</button>`,
+              )
+              .join('')}
+            <button class="row plain" style="color:var(--act)"><span style="display:flex;gap:8px;align-items:center">${icon('plus')}Add a site</span></button>
+          </div>
+          <div class="card rows" style="margin-top:10px">
+            <button class="row"><span></span><span>Every other site</span><span class="value"><span class="level" style="--l:${levelColor.allowed}">Allowed</span></span>${go()}</button>
+          </div>`,
+
+        site: (name) => {
+          const site = S.sites.find((s) => s.name === name);
+          return `
+          ${back('Sites')}
+          <h2 class="title">${name}</h2>
+          <p class="lede">During a Writing session.</p>
+          <div class="card rows" role="radiogroup" aria-label="${name}">
+            ${S.levels
+              .map(
+                (l) =>
+                  `<button class="row choice" role="radio" aria-checked="${state.levels[name] === l.id}" data-level="${name}:${l.id}"><span class="radio"></span><span>${l.label}<span class="sub">${l.help}</span></span></button>`,
+              )
+              .join('')}
+          </div>
+          ${
+            state.levels[name] === 'tamed' && site.toggles.length
+              ? `<p class="mono group-label">When it's tamed</p>
+                 <div class="card rows">${site.toggles.map((t, i) => `<div class="row plain">${t}${sw(i < 2)}</div>`).join('')}</div>`
+              : ''
+          }
+          <p class="mono group-label">Each visit</p>
+          <div class="card rows">
+            <div class="row plain">Time limit<div class="stepper"><button>−</button><span>${site.limit ? '10 min' : 'Off'}</span><button>+</button></div></div>
+            <button class="row"><span></span><span>Rules for single pages</span><span class="value">${site.pages ? '1' : 'None'}</span>${go()}</button>
+          </div>`;
+        },
+
+        timer: () => `
+          ${back('Writing')}
+          <h2 class="title">Timer</h2>
+          <p class="lede">How long a Writing session runs, and how it ends.</p>
+          <div class="card rows">
+            <div class="row plain">Length<div class="stepper"><button>−</button><span>45 min</span><button>+</button></div></div>
+            <button class="row"><span></span><span>When it's done</span><span class="value">Nothing</span>${go()}</button>
+            <button class="row"><span></span><span>Ending early</span><span class="value">Gentle</span>${go()}</button>
+            <div class="row plain">Ask for a goal at the start${sw(false)}</div>
+          </div>
+          <p class="help">Gentle: ending before the timer just asks you to wait a moment.</p>`,
+
+        'profile-name': () => `
+          ${back('Writing')}
+          <h2 class="title">Name and star color</h2>
+          <p class="lede">The color of this profile's stars in your sky.</p>
+          <div class="card rows">
+            <div class="row plain">Name<input value="Writing" style="width:170px;padding:6px 9px;border:1px solid var(--act-line);border-radius:6px;background:none" /></div>
+            <div class="row plain">Star color<span style="display:flex;gap:8px">${[
+              '#f5c86b',
+              '#cfe0ff',
+              '#b9a7f5',
+              '#9fe3c9',
+              '#ff9fb3',
+            ]
+              .map(
+                (c) =>
+                  `<span style="width:18px;height:18px;border-radius:50%;background:${c};${c === writing.color ? 'box-shadow:0 0 0 2px var(--sky),0 0 0 3px var(--starlight)' : ''}"></span>`,
+              )
+              .join('')}</span></div>
+          </div>`,
+      };
+      const other = (title) => () => `
+        ${back('Writing')}
+        <h2 class="title">${title}</h2>
+        <p class="lede">The same settings as today, on a page of their own.</p>`;
+      views.apps = other('Apps');
+      views.redirect = other('Redirect page');
+      views.plan = other('If-then plan');
+
+      // Settings: one list of what can be changed, each row saying what it's set to now.
+      const settingsGroups = [
+        [
+          'Sessions',
+          [
+            ['pass', 'Emergency passes', '2 a week'],
+            ['moon', "End when you're away", 'Off'],
+          ],
+        ],
+        [
+          'Your browsers',
+          [
+            ['globe', 'Linked browsers', 'None yet'],
+            ['box', 'Blocking without the extension', 'Off'],
+          ],
+        ],
+        [
+          'Your sky',
+          [
+            ['sat', 'Satellite box hotkey', 'Not set'],
+            ['sky', 'Battery saver', 'Off'],
+            ['star', 'Glow color', 'Starlight'],
+            ['quote', 'Your quotes', 'None'],
+          ],
+        ],
+        [
+          'Your data',
+          [
+            ['sync', 'Sync', 'Off'],
+            ['update', 'Backup', ''],
+            ['update', 'Updates', 'Up to date · 0.2.3'],
+            ['help', 'Take the tour again', ''],
+          ],
+        ],
+      ];
+      views.settings = () =>
+        settingsGroups
+          .map(
+            ([label, rows], i) => `
+          <p class="mono group-label" ${i === 0 ? 'style="margin-top:0"' : ''}>${label}</p>
+          <div class="card rows">${rows
+            .map(
+              ([ic, name, value]) =>
+                `<button class="row" data-push="setting:${name}">${icon(ic)}<span>${name}</span><span class="value">${value}</span>${go()}</button>`,
+            )
+            .join('')}</div>`,
+          )
+          .join('');
+      views.setting = (name) => `
+        ${back('Settings')}
+        <h2 class="title">${name}</h2>
+        ${
+          name === 'Emergency passes'
+            ? `<p class="lede">For ending a Hard session before its timer is done.</p>
+               <div class="card rows"><div class="row plain">Passes per week<div class="stepper"><button>−</button><span>2</span><button>+</button></div></div>
+               <div class="row plain">Left this week<span class="mono"><b>02</b></span></div></div>
+               <p class="help">Each one comes back 7 days after it's used. During a Hard session this can only go down.</p>`
+            : `<p class="lede">The same setting as today, with its explanation, on a page of its own.</p>`
+        }`;
+
+      function render() {
+        document.querySelector('nav.pages').innerHTML = pages
+          .map(
+            ([id, label]) =>
+              `<button aria-current="${state.screen === id ? 'page' : 'false'}" data-screen="${id}">${label}</button>`,
+          )
+          .join('');
+        const page = document.getElementById('page');
+        page.className = 'page' + (state.screen === 'sky' ? ' fitted' : '');
+        let html;
+        if (state.screen === 'sky') html = sky();
+        else if (state.screen === 'week') html = `<p class="lede">Your week isn't part of these concepts.</p>`;
+        else {
+          const top = state.stack[state.stack.length - 1];
+          const [view, arg] = top.split(':');
+          html = `<div class="${state.dir === 'none' ? '' : state.dir === 'back' ? 'slide back-in' : 'slide'}">${views[view](arg)}</div>`;
+        }
+        page.innerHTML = html;
+        page.scrollTop = 0;
+      }
+
+      function show(screen) {
+        state.screen = screen;
+        state.stack = screen === 'profiles' ? ['list', 'profile'] : screen === 'settings' ? ['settings'] : [];
+        state.dir = 'in';
+        render();
+      }
+
+      document.addEventListener('click', (event) => {
+        const el = event.target.closest('button');
+        if (!el) return;
+        const d = el.dataset;
+        state.dir = 'in';
+        if (d.screen) return show(d.screen);
+        if (d.push) state.stack.push(d.push);
+        else if ('back' in d) {
+          state.stack.pop();
+          state.dir = 'back';
+        } else if (d.level) {
+          const [name, level] = d.level.split(':');
+          state.levels[name] = level;
+          state.dir = 'none';
+        } else if ('switch' in d) {
+          el.setAttribute('aria-checked', el.getAttribute('aria-checked') !== 'true');
+          return;
+        } else return;
+        render();
+      });
+
+      startSky();
+      onScreen(show);
+    </script>
+  </body>
+</html>

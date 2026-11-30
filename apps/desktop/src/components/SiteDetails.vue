@@ -14,13 +14,15 @@ import {
   withSiteLimit,
 } from '@lock-in/core';
 import { computed, ref } from 'vue';
+import Icon from './Icon.vue';
 import SegmentedControl from './SegmentedControl.vue';
 import TimeLimit from './TimeLimit.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 
-// More for one site in a profile, the same as under each site in the extension's settings: what
-// Tamed hides, page rules that give part of the site its own level, and a time limit on visits.
-// Each change is one of the extension's own edits (packages/core), on this profile alone.
+// One site opened in a profile's Sites drawer, the same as under each site in the extension's
+// settings: what Tamed hides, page rules that give part of the site its own level, and a time
+// limit on visits. Each change is one of the extension's own edits (packages/core), on this
+// profile alone.
 const props = defineProps<{
   recipe: SiteRecipe;
   rule: SiteRule | undefined;
@@ -74,7 +76,7 @@ function addPage() {
 <template>
   <div class="details">
     <div v-if="tamed" class="part">
-      <p class="mono">While it's tamed</p>
+      <p class="heading">While it's tamed</p>
       <ToggleSwitch
         v-for="toggle in recipe.toggles"
         :key="toggle.id"
@@ -83,9 +85,12 @@ function addPage() {
         @update:model-value="setToggle(toggle.id, $event)"
       />
     </div>
+    <p v-else-if="recipe.toggles.length" class="help">
+      What Tamed hides on {{ recipe.name }} can be picked here while part of it is tamed.
+    </p>
 
     <div class="part">
-      <p class="mono">Page rules</p>
+      <p class="heading">Page rules</p>
       <ul v-if="pages.length" class="pages" :aria-label="`${recipe.name} pages`">
         <li v-for="page in pages" :key="page.path">
           <code :title="page.path">{{ page.path === '/' ? '/ (home page)' : page.path }}</code>
@@ -111,19 +116,21 @@ function addPage() {
           :title="page.paths.join(', ')"
           @click="setPage(page.paths, 'redirected')"
         >
-          + Redirect {{ page.label }}
+          <Icon name="plus" />Redirect {{ page.label }}
         </button>
       </div>
       <form v-if="!full" class="add" @submit.prevent="addPage">
-        <input
-          v-model="draft"
-          class="card"
-          :maxlength="maxPathLength"
-          :aria-label="`Page on ${recipe.name}`"
-          :aria-invalid="invalid"
-          placeholder="/path, like /r/all"
-        />
-        <button class="card mono" type="submit" :disabled="!draft.trim() || invalid">+ Add page</button>
+        <!-- A field can't draw the frame's corner ticks itself, so a label around it does. -->
+        <label class="card box">
+          <input
+            v-model="draft"
+            :maxlength="maxPathLength"
+            :aria-label="`Page on ${recipe.name}`"
+            :aria-invalid="invalid"
+            placeholder="/path, like /r/all"
+          />
+        </label>
+        <button class="key" type="submit" :disabled="!draft.trim() || invalid"><Icon name="plus" />Add page</button>
       </form>
       <p v-if="invalid" class="problem">Use a path like /r/all, without ? or #.</p>
     </div>
@@ -143,34 +150,40 @@ function addPage() {
 .details {
   display: grid;
   gap: 4px;
-  grid-column: 1 / -1;
-  padding: 2px 0 0 12px;
+  padding: 2px 0 2px 14px;
   border-left: 1px solid var(--line);
 }
 
 .part {
   display: grid;
-  gap: 6px;
-  padding: 6px 0;
+  gap: 8px;
+  padding: 8px 0;
 }
 
 .part + .part {
   border-top: 1px dashed var(--line);
 }
 
-.part > .mono {
+.heading {
   margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.part :deep(.toggle) {
+  font-size: 13.5px;
 }
 
 .help {
   margin: 0;
-  color: var(--faint);
-  font-size: 11.5px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .pages {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -186,17 +199,13 @@ function addPage() {
 code {
   overflow: hidden;
   color: var(--starlight);
-  font: 12px var(--mono);
+  font: 12.5px var(--mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .levels {
   grid-column: 1 / -1;
-}
-
-.levels :deep(button) {
-  padding: 6px 4px;
 }
 
 .suggestions {
@@ -214,41 +223,31 @@ code {
   gap: 8px;
 }
 
+.box {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 input {
   flex: 1;
   min-width: 0;
-  padding: 6px 9px;
+  padding: 6px 10px;
   border: 0;
   outline: 0;
   background: none;
   color: var(--starlight);
-  font: 12px var(--mono);
+  font: 13px var(--mono);
 }
 
-input:focus {
-  --t: var(--tick-bright);
-}
-
-.add button {
-  flex: none;
-  padding: 6px 10px;
-  background: none;
-  color: var(--dim);
-  transition: color 300ms;
-}
-
-.add button:not(:disabled):hover {
-  color: var(--starlight);
-}
-
-.add button:disabled {
-  cursor: default;
-  opacity: 0.5;
+input::placeholder {
+  color: var(--faint);
+  font-family: system-ui, sans-serif;
 }
 
 .problem {
   margin: 0;
-  color: var(--glint);
-  font-size: 11.5px;
+  color: #ffb3a8;
+  font-size: 12px;
 }
 </style>

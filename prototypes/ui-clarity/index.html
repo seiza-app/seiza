@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seiza · UI clarity concepts</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px 24px 40px;
+        background: #04060d;
+        color: #eef0f6;
+        font:
+          13px/1.5 system-ui,
+          -apple-system,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      h1 small {
+        display: block;
+        color: #8890a8;
+        font-size: 12.5px;
+        font-weight: 400;
+      }
+      .screens {
+        display: flex;
+        padding: 3px;
+        border: 1px solid rgb(255 255 255 / 0.1);
+        border-radius: 99px;
+        background: rgb(255 255 255 / 0.04);
+      }
+      .screens button {
+        padding: 6px 16px;
+        border: 0;
+        border-radius: 99px;
+        background: none;
+        color: #a9b1cc;
+        font: inherit;
+        cursor: pointer;
+      }
+      .screens button[aria-pressed='true'] {
+        background: rgb(255 255 255 / 0.12);
+        color: #fff;
+      }
+      .shared {
+        max-width: 1720px;
+        margin: 0 0 18px;
+        padding: 12px 16px;
+        border: 1px solid rgb(255 255 255 / 0.08);
+        border-radius: 10px;
+        color: #c4cadf;
+      }
+      .shared b {
+        color: #fff;
+      }
+      .shared ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+      .grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px;
+      }
+      figure {
+        width: 400px;
+        margin: 0;
+      }
+      .frame {
+        width: 400px;
+        height: 600px;
+        overflow: hidden;
+        border: 1px solid rgb(255 255 255 / 0.12);
+        border-radius: 12px;
+        background: #0b1020;
+      }
+      iframe,
+      .frame img {
+        display: block;
+        width: 400px;
+        height: 600px;
+        border: 0;
+      }
+      figcaption {
+        margin-top: 10px;
+      }
+      figcaption h2 {
+        margin: 0 0 4px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      figcaption p {
+        margin: 0 0 6px;
+        color: #c4cadf;
+      }
+      figcaption ul {
+        margin: 0;
+        padding-left: 18px;
+        color: #a9b1cc;
+      }
+      .tradeoff {
+        margin-top: 6px;
+        color: #f5c86b;
+      }
+      .now {
+        opacity: 0.92;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>
+        UI clarity concepts
+        <small
+          >Three ways to make it plain what's clickable, what's a tab, and where each setting lives. Every frame is
+          clickable.</small
+        >
+      </h1>
+      <div class="screens" role="group" aria-label="Screen">
+        <button data-screen="sky" aria-pressed="false">Sky</button>
+        <button data-screen="profiles" aria-pressed="true">Profiles</button>
+        <button data-screen="settings" aria-pressed="false">Settings</button>
+      </div>
+    </header>
+
+    <div class="shared">
+      <b>All three share a baseline</b>, which could also ship on its own:
+      <ul>
+        <li>
+          Soft blue means you can click it. Grey mono stays only for things you read, like readouts and section labels.
+        </li>
+        <li>
+          Buttons, tabs and choices are in normal, sentence-case type (12–14px), not 9.5px capitals, and have room to
+          hit.
+        </li>
+        <li>Where you are is white with a gold line or fill, so the page and tab you're on stand out.</li>
+        <li>
+          Switches look like switches. Long help text is cut to one line or tucked behind a "What does this mean?".
+        </li>
+      </ul>
+    </div>
+
+    <div class="grid">
+      <figure class="now">
+        <div class="frame"><img id="now" src="now/profiles.jpg" alt="The app today" /></div>
+        <figcaption>
+          <h2>Today</h2>
+          <p>For comparison: the same screens in the app now (Profiles shows Writing's Sites tab).</p>
+          <ul>
+            <li>Tabs, buttons, labels and readouts are all the same small grey capitals.</li>
+            <li>Nothing says "this opens" or "this is a tab".</li>
+          </ul>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="frame"><iframe src="a-two-inks.html?screen=profiles" title="A · Two inks"></iframe></div>
+        <figcaption>
+          <h2>A · Two inks</h2>
+          <p>The layout stays as it is; only the styling changes.</p>
+          <ul>
+            <li>The page nav is a segmented bar. A profile's tabs are underlined, in the profile's star color.</li>
+            <li>The level legend is folded behind a question. "More" becomes "Toggles, pages and time limit".</li>
+            <li>"Profile" becomes "Name &amp; star", so rename is easier to find. Reset moves into Manage profiles.</li>
+          </ul>
+          <p class="tradeoff">Smallest change and quickest to build, but Profiles is still busy and long.</p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="frame">
+          <iframe src="b-rows-that-open.html?screen=profiles" title="B · Rows that open"></iframe>
+        </div>
+        <figcaption>
+          <h2>B · Rows that open</h2>
+          <p>Every page is a short list of rows, and each row opens its own page with a way back.</p>
+          <ul>
+            <li>Each row shows what it's set to now ("45 min · Gentle") and has a › to show it opens.</li>
+            <li>
+              Sites lists each site's level. Pick a site to choose its level from four explained options, with its
+              toggles.
+            </li>
+            <li>Settings is grouped into Sessions, Browsers, Your sky and Your data instead of numbered sections.</li>
+          </ul>
+          <p class="tradeoff">The calmest and easiest to scan, but changing a site takes one more click.</p>
+        </figcaption>
+      </figure>
+
+      <figure>
+        <div class="frame"><iframe src="c-glance-tiles.html?screen=profiles" title="C · Glance tiles"></iframe></div>
+        <figcaption>
+          <h2>C · Glance tiles</h2>
+          <p>A grid of tiles shows a whole profile at a glance. Each tile opens a sheet with a Done button.</p>
+          <ul>
+            <li>
+              Star chips at the top pick the profile you're changing, so it's always clear whose settings these are.
+            </li>
+            <li>In Sites, each site has a level menu that explains each choice. Tap a site's name for its toggles.</li>
+            <li>Settings is a grid of eight tiles, each with what it's set to now.</li>
+          </ul>
+          <p class="tradeoff">Everything is one click from the top, but it's the furthest from today's look.</p>
+          <p>
+            <a href="sky-starts.html" style="color: #b9ccff">Start a session layouts for C →</a> ·
+            <a href="c-glance-tiles.html?screen=week" style="color: #b9ccff">Your week in C →</a>
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+
+    <script>
+      const frames = [...document.querySelectorAll('iframe')];
+      const buttons = [...document.querySelectorAll('.screens button')];
+      const now = document.getElementById('now');
+      for (const button of buttons)
+        button.addEventListener('click', () => {
+          const screen = button.dataset.screen;
+          buttons.forEach((b) => b.setAttribute('aria-pressed', b === button));
+          frames.forEach((frame) => frame.contentWindow.postMessage({ screen }, '*'));
+          now.src = `now/${screen}.jpg`;
+        });
+    </script>
+  </body>
+</html>

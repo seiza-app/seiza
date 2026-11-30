@@ -26,7 +26,7 @@ const checked = defineModel<boolean>({ required: true });
   width: 100%;
   padding: 0;
   background: none;
-  font-size: 12.5px;
+  font-size: 13.5px;
   text-align: left;
 }
 
@@ -43,23 +43,23 @@ const checked = defineModel<boolean>({ required: true });
 .track {
   flex: none;
   position: relative;
-  width: 30px;
-  height: 14px;
+  width: 34px;
+  height: 18px;
   box-sizing: border-box;
-  border: 1px solid var(--line);
-  border-radius: 2px;
+  border: 1px solid var(--act-line);
+  border-radius: 3px;
   transition: border-color 400ms;
 }
 
 .track::after {
   content: '';
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 6px;
-  height: 6px;
+  top: 4px;
+  left: 4px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--faint);
+  background: var(--act);
   transition:
     translate 400ms var(--ease),
     background 400ms,
