@@ -14,9 +14,11 @@ import {
   type Session,
   type SiteLevel,
   type SiteRecipe,
+  type VisitLimit,
 } from '@lock-in/core';
 import { computed, ref, watch } from 'vue';
 import LevelPicker from './LevelPicker.vue';
+import TimeLimit from './TimeLimit.vue';
 import ToggleSwitch from './ToggleSwitch.vue';
 
 const props = defineProps<{
@@ -133,6 +135,14 @@ async function keepAway(level: 'redirected' | 'restricted') {
   window.close();
 }
 
+// A time limit on each visit, while the site is open: the profile's in a session, or the site's
+// own with no session running.
+function setLimit(limit: VisitLimit | undefined) {
+  if (limit) askIfNeeded('tamed');
+  if (when.value === 'none') void setAllTheTimeLimit(props.recipe.id, limit);
+  else if (profile.value) void setSiteLimit(profile.value.id, props.recipe.id, limit);
+}
+
 function set(toggleId: string, value: boolean) {
   if (props.session) {
     void setSessionToggle(props.recipe, toggleId, value);
@@ -187,6 +197,12 @@ function set(toggleId: string, value: boolean) {
         :label="toggle.label"
         :model-value="allTheTimeValues[toggle.id] ?? false"
         @update:model-value="setAllTheTimeToggle(recipe.id, toggle.id, $event)"
+      />
+      <TimeLimit
+        :site-name="recipe.name"
+        when="with no session running"
+        :model-value="settings?.limit"
+        @update:model-value="setLimit"
       />
     </template>
 
@@ -244,6 +260,13 @@ function set(toggleId: string, value: boolean) {
         :label="toggle.label"
         :model-value="values[toggle.id] ?? false"
         @update:model-value="set(toggle.id, $event)"
+      />
+      <TimeLimit
+        v-if="profile && (pageRule ? !isLooser('tamed', pageRule.level) : isOpen)"
+        :site-name="recipe.name"
+        :when="`in ${profile.name}`"
+        :model-value="rule?.limit"
+        @update:model-value="setLimit"
       />
     </template>
 

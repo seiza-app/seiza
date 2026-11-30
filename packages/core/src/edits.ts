@@ -4,7 +4,17 @@ import { sitesLooser } from './sites';
 import { isStarColor, newStarColor } from './sky';
 import { cutChars } from './text';
 import { endLock } from './timer';
-import type { OtherSitesLevel, Profile, RedirectSettings, Session, SiteLevel, SiteRecipe, SiteRule } from './types';
+import type {
+  OtherSitesLevel,
+  Profile,
+  RedirectSettings,
+  Session,
+  SiteLevel,
+  SiteRecipe,
+  SiteRule,
+  VisitLimit,
+} from './types';
+import { tidyLimit } from './visitLimit';
 
 // Pure, immutable edits to profiles and sessions. The extension (and later the desktop
 // app) persists whatever these return.
@@ -226,6 +236,22 @@ export function withPathRuleRemoved(
     const paths = (site.paths ?? []).filter((rule) => !samePath(rule.path, path));
     return paths.length > 0 ? { ...rest, paths } : rest;
   });
+}
+
+/**
+ * Sets a time limit on each visit to a site in a profile, or takes it off (undefined). A profile
+ * with no rule for the site gets one, at the level every other site has.
+ */
+export function withSiteLimit(
+  profiles: readonly Profile[],
+  profileId: string,
+  recipeId: string,
+  limit: VisitLimit | undefined,
+): Profile[] {
+  const tidied = tidyLimit(limit);
+  return withSite(profiles, profileId, recipeId, ({ limit: _previous, ...site }) =>
+    tidied ? { ...site, limit: tidied } : site,
+  );
 }
 
 /** Paths match without regard to case, so "/Shorts" and "/shorts" are the same rule. */

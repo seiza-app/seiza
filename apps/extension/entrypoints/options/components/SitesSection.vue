@@ -3,6 +3,7 @@ import {
   endLock,
   findRule,
   hasRoomForOwnSite,
+  isLooser,
   maxOwnSites,
   otherSitesLevel,
   ownSiteDomain,
@@ -14,11 +15,13 @@ import {
   type Profile,
   type SiteLevel,
   type SiteRecipe,
+  type VisitLimit,
 } from '@lock-in/core';
 import { recipes } from '@lock-in/recipes';
 import { computed, ref } from 'vue';
 import LevelPicker from '@/components/LevelPicker.vue';
 import RecipePreview from '@/components/preview/RecipePreview.vue';
+import TimeLimit from '@/components/TimeLimit.vue';
 import ToggleSwitch from '@/components/ToggleSwitch.vue';
 import PageRules from './PageRules.vue';
 
@@ -100,6 +103,17 @@ const showsToggles = (recipeId: string) => {
   return rule?.level === 'tamed' || !!rule?.paths?.some((page) => page.level === 'tamed');
 };
 
+// A time limit matters whenever any part of the site is open: allowed or tamed.
+const isOpen = (recipe: SiteRecipe) => {
+  const rule = findRule(props.profile, recipe.id);
+  return [levelOf(recipe), ...(rule?.paths ?? []).map((page) => page.level)].some((l) => !isLooser('tamed', l));
+};
+function setLimit(recipe: SiteRecipe, limit: VisitLimit | undefined) {
+  // A limit on an added site needs the content script there, so the browser's OK too.
+  if (limit && needsReach(recipe)) void askToReach([recipe.name]);
+  void setSiteLimit(props.profile.id, recipe.id, limit);
+}
+
 // The toggle being pointed at or focused, so the preview can outline what it hides.
 const pointing = ref<{ recipeId: string; toggleId: string }>();
 const point = (recipeId: string, toggleId?: string) => {
@@ -174,6 +188,13 @@ const point = (recipeId: string, toggleId?: string) => {
           @blur="point(recipe.id)"
         />
       </div>
+      <TimeLimit
+        v-if="isOpen(recipe)"
+        :site-name="recipe.name"
+        :when="`in ${profile.name}`"
+        :model-value="findRule(profile, recipe.id)?.limit"
+        @update:model-value="setLimit(recipe, $event)"
+      />
     </li>
     <li class="others">
       <div class="site">

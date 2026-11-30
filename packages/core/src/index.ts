@@ -29,8 +29,21 @@ export type * from './generated/SyncDevice';
 export type * from './generated/SyncStatus';
 export type * from './generated/TimerEnd';
 export type * from './generated/TimerSettings';
+export type * from './generated/VisitLimit';
 export type * from './generated/UpdateStatus';
 export { backupDay, importSummary, maxBackupBytes } from './backup';
+export {
+  breakMinuteChoices,
+  describeLimit,
+  limitLooser,
+  limitMinuteChoices,
+  maxLimitMinutes,
+  tidyLimit,
+  visitLimitFor,
+  visitState,
+  type Visit,
+  type VisitState,
+} from './visitLimit';
 export { matchesPattern, matchPatternToRegex, parseHttpUrl } from './match';
 export {
   allTheTimeToggles,
@@ -47,6 +60,7 @@ export {
   maxSelectorLength,
   siteSettingsFor,
   withAllTheTime,
+  withAllTheTimeLimit,
   withAllTheTimeToggle,
   withHiddenPart,
   withHiddenPartRemoved,
@@ -69,6 +83,7 @@ export {
   withRulesEdited,
   withOtherSites,
   withSiteLevel,
+  withSiteLimit,
   withStarColor,
   withStarterProfilesReset,
 } from './edits';
