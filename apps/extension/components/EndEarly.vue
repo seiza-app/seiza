@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// Also in the desktop app (apps/desktop/src/components/EndEarly.vue); keep the two copies the same.
+// Also in the desktop app (apps/desktop/src/components/EndEarly.vue); keep the two copies working
+// the same. This one is styled for the extension's reticle frames.
 import { unlockText, type Strictness } from '@lock-in/core';
 import { computed, onUnmounted, ref } from 'vue';
 
@@ -25,7 +26,7 @@ const typedRight = computed(() => typed.value.trim().replace(/\s+/g, ' ') === ta
   <div class="end-early">
     <template v-if="lock === 'gentle'">
       <p>Take a breath. Still want to stop?</p>
-      <button class="confirm" type="button" :disabled="wait > 0" @click="emit('end')">
+      <button class="key confirm" type="button" :disabled="wait > 0" @click="emit('end')">
         {{ wait > 0 ? `End session (${wait})` : 'End session' }}
       </button>
     </template>
@@ -42,27 +43,27 @@ const typedRight = computed(() => typed.value.trim().replace(/\s+/g, ' ') === ta
         @paste.prevent
         @drop.prevent
       />
-      <button class="confirm" type="button" :disabled="!typedRight" @click="emit('end')">End session</button>
+      <button class="key confirm" type="button" :disabled="!typedRight" @click="emit('end')">End session</button>
     </template>
 
     <template v-else>
       <p>This session is in Hard mode, so it can't end until the timer is done.</p>
       <p v-if="passesLeft === undefined" class="help">An emergency pass in the Seiza app can end it.</p>
       <template v-else-if="passesLeft > 0">
-        <button class="confirm" type="button" @click="emit('pass')">Use an emergency pass</button>
+        <button class="key confirm" type="button" @click="emit('pass')">Use an emergency pass</button>
         <p class="help">{{ passesLeft }} left this week. Each one comes back 7 days after it's used.</p>
       </template>
       <p v-else class="help">No emergency passes left this week.</p>
     </template>
 
-    <button class="keep" type="button" @click="emit('cancel')">Keep going</button>
+    <button class="key keep" type="button" @click="emit('cancel')">Keep going</button>
   </div>
 </template>
 
 <style scoped>
 .end-early {
   display: grid;
-  gap: 8px;
+  gap: 7px;
   text-align: center;
 }
 
@@ -77,7 +78,7 @@ p {
 }
 
 .target {
-  padding: 8px;
+  padding: 6px 8px;
   border: 1px dashed var(--line);
   border-radius: 3px;
   font: 14px var(--mono);
@@ -86,7 +87,7 @@ p {
 }
 
 input {
-  padding: 8px;
+  padding: 7px 8px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: rgb(8 11 22 / 0.5);
@@ -94,48 +95,37 @@ input {
   font: 14px var(--mono);
   text-align: center;
   caret-color: #9fe3c9;
+  transition: border-color 300ms;
 }
 
 input:focus {
-  border-color: var(--tick);
+  border-color: var(--act-line);
   outline: none;
 }
 
-button {
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: none;
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  transition:
-    color 300ms,
-    border-color 300ms;
+/* Reticle keys (theme.css), a little taller here so the choice is easy to hit. */
+.key {
+  padding: 7px 11px;
+  line-height: 1.4;
 }
 
-.confirm {
-  color: var(--dim);
-}
-
-.confirm:hover:not(:disabled) {
-  border-color: rgb(220 228 255 / 0.3);
-  color: var(--starlight);
-}
-
-.confirm:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-/* Keeping going is the easy choice. */
+/* Keeping going is the easy choice, so it glows like a star. */
 .keep {
-  border-color: color-mix(in srgb, var(--glow) 50%, transparent);
+  --t: color-mix(in srgb, var(--glow) 80%, transparent);
+  border-color: color-mix(in srgb, var(--glow) 35%, transparent);
   color: var(--glow);
   text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 50%, transparent);
 }
 
-.keep:hover {
-  border-color: var(--glow);
+.keep:not(:disabled):hover {
+  --t: var(--glow);
+  border-color: color-mix(in srgb, var(--glow) 60%, transparent);
+  color: var(--glow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input {
+    transition: none;
+  }
 }
 </style>

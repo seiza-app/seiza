@@ -69,16 +69,19 @@ async function add() {
     </ul>
 
     <form v-if="adding" class="add" @submit.prevent="add">
-      <input
-        ref="input"
-        v-model="draft"
-        :maxlength="maxPathLength"
-        :aria-label="`Page on ${recipe.name}`"
-        :aria-invalid="invalid"
-        placeholder="/path, e.g. /r/all"
-        @keydown.esc="adding = false"
-      />
-      <button type="submit" :disabled="!draft.trim() || invalid">Add</button>
+      <!-- A field can't draw the frame's corner ticks itself, so a label around it does. -->
+      <label class="card box">
+        <input
+          ref="input"
+          v-model="draft"
+          :maxlength="maxPathLength"
+          :aria-label="`Page on ${recipe.name}`"
+          :aria-invalid="invalid"
+          placeholder="/path, e.g. /r/all"
+          @keydown.esc="adding = false"
+        />
+      </label>
+      <button type="submit" class="key" :disabled="!draft.trim() || invalid">Add</button>
       <button type="button" class="text-button" @click="adding = false">Cancel</button>
       <p v-if="invalid" class="error">Use a path like /r/all, without ? or #.</p>
     </form>
@@ -114,7 +117,7 @@ async function add() {
 .path {
   overflow: hidden;
   color: var(--starlight);
-  font-size: 13px;
+  font: 12.5px var(--mono);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -132,8 +135,15 @@ async function add() {
   margin-left: -8px;
 }
 
-.suggestion {
-  color: var(--glow);
+.box input {
+  font: 13px var(--mono);
+}
+
+.box input::placeholder {
+  font-family:
+    system-ui,
+    -apple-system,
+    sans-serif;
 }
 
 .error {

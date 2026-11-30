@@ -317,11 +317,22 @@ function set(toggleId: string, value: boolean) {
 
 select {
   padding: 3px 6px;
-  border: 1px solid var(--line);
+  border: 1px solid rgb(185 204 255 / 0.14);
   border-radius: 3px;
-  background: rgb(8 11 22 / 0.7);
-  color: var(--starlight);
+  background: rgb(8 11 22 / 0.6);
+  color: var(--act);
   font: inherit;
+  cursor: pointer;
+  transition: border-color 350ms;
+}
+
+select:hover {
+  border-color: rgb(185 204 255 / 0.28);
+}
+
+option {
+  background: #121831;
+  color: var(--starlight);
 }
 
 .levels {
@@ -371,42 +382,63 @@ select {
   padding: 7px 8px;
 }
 
-/* When the settings below apply: two tabs, like the level switch, the one shown lit. */
+/*
+ * When the settings below apply: two tabs in the clickable blue, in a hairline frame. The one
+ * shown is in starlight, with a soft light under it and a star at its foot.
+ */
 .when {
   display: grid;
   grid-template-columns: 1fr 1fr;
   margin: 2px 0 8px;
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 4px;
   background: rgb(8 11 22 / 0.55);
 }
 
 .when button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 7px 4px;
+  padding: 6px 4px;
   border-radius: 2px;
   background: none;
-  color: var(--faint);
-  font: 9.5px var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--act);
+  font-size: 12.5px;
+  line-height: 1.3;
   transition:
     color 300ms,
     background-color 300ms;
 }
 
-.when button:hover {
-  color: var(--dim);
+.when button:not([aria-selected='true']):hover {
+  background: var(--act-fill);
 }
 
 .when button[aria-selected='true'] {
-  background: rgb(220 228 255 / 0.08);
-  box-shadow: inset 0 -1px 0 #cfe0ff;
+  background: radial-gradient(ellipse 60% 90% at 50% 100%, rgb(245 200 107 / 0.16), transparent 75%);
   color: var(--starlight);
+}
+
+.when button[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #ffe6ad;
+  box-shadow:
+    0 0 4px 1px var(--glow),
+    0 0 10px 2px rgb(245 200 107 / 0.5);
+}
+
+.when button:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Sets the switch apart from the site's own toggles below it. */
@@ -436,7 +468,7 @@ select {
   justify-content: space-between;
   gap: 6px 8px;
   margin: 8px 0 0;
-  color: var(--glow);
+  color: var(--warn);
   font-size: 12px;
 }
 </style>

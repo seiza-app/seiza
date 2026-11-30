@@ -88,43 +88,50 @@ function saveStep() {
     <figcaption class="mono">Your plan</figcaption>
     <p>{{ plan }}</p>
   </figure>
-  <button v-else type="button" class="quiet add-plan" @click="emit('addPlan')">Add an if-then plan ›</button>
+  <button v-else type="button" class="quiet add-plan" @click="emit('addPlan')">
+    Add an if-then plan <span class="caret">›</span>
+  </button>
 
   <figure v-if="step" class="next">
     <figcaption class="mono">Next step</figcaption>
     <p>{{ step }}</p>
   </figure>
-  <label v-else-if="stuck" class="step">
-    <span class="mono">Smallest next step?</span>
-    <input
-      ref="stepField"
-      v-model="nextStep"
-      placeholder="Something you could finish in five minutes"
-      :maxlength="maxPlanLength"
-      @keydown.enter.prevent="saveStep"
-    />
-  </label>
+  <div v-else-if="stuck" class="step">
+    <span id="next-step-prompt" class="prompt">Smallest next step?</span>
+    <!-- An input can't draw the frame's corner ticks itself, so a label around it does. -->
+    <label class="card box">
+      <input
+        ref="stepField"
+        v-model="nextStep"
+        aria-labelledby="next-step-prompt"
+        placeholder="Something you could finish in five minutes"
+        :maxlength="maxPlanLength"
+        @keydown.enter.prevent="saveStep"
+      />
+    </label>
+  </div>
 
   <div v-if="links.length" class="work">
-    <a v-for="link in links" :key="link.id" class="secondary link" :href="link.url">
+    <a v-for="link in links" :key="link.id" class="key secondary link" :href="link.url">
       <span class="title">{{ link.title || host(link.url) }} ↗</span>
       <span class="host">{{ host(link.url) }}</span>
     </a>
   </div>
 
-  <textarea
-    v-if="requireReason"
-    v-model="intention"
-    aria-label="What you came here for"
-    placeholder="What did you come here for? (needed to go on)"
-    rows="2"
-    :maxlength="maxIntentionLength"
-    @keydown.enter.exact.prevent="proceed"
-  />
+  <label v-if="requireReason" class="card box why">
+    <textarea
+      v-model="intention"
+      aria-label="What you came here for"
+      placeholder="What did you come here for? (needed to go on)"
+      rows="2"
+      :maxlength="maxIntentionLength"
+      @keydown.enter.exact.prevent="proceed"
+    />
+  </label>
 
   <div class="actions">
-    <button type="button" class="primary back" @click="emit('back')">Not now</button>
-    <button type="button" class="secondary continue" :disabled="!canContinue" @click="proceed">
+    <button type="button" class="key primary back" @click="emit('back')">Not now</button>
+    <button type="button" class="key secondary continue" :disabled="!canContinue" @click="proceed">
       <span class="fill" :style="{ transform: `scaleX(${wait.seconds ? 1 - left / wait.seconds : 1})` }" />
       <span class="text">Go to {{ siteName }}</span>
     </button>
@@ -136,11 +143,11 @@ function saveStep() {
 </template>
 
 <style scoped>
+/* The page's heading, in the logbook's italic. */
 h1 {
   margin: 0;
-  font-size: 28px;
-  font-weight: 300;
-  line-height: 1.2;
+  font: italic 400 29px/1.2 var(--serif);
+  letter-spacing: 0.005em;
 }
 
 .lead {
@@ -156,27 +163,24 @@ h1 {
   font-size: 40px;
   font-weight: 200;
   letter-spacing: 0.06em;
+  text-shadow: 0 0 18px rgb(220 228 255 / 0.25);
 }
 
+/* The plan and the next step read like lines in a logbook, under a small label. */
 figure {
   margin: 24px 0 0;
   padding-left: 14px;
   border-left: 1px solid var(--line-bright);
 }
 
-.plan figcaption,
-.next figcaption,
-.step .mono {
-  color: var(--glow);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+figcaption {
+  color: var(--dim);
 }
 
 .plan p,
 .next p {
   margin: 4px 0 0;
-  font-size: 17px;
+  font: italic 400 18px/1.35 var(--serif);
 }
 
 /* Without a plan, a quiet way to write one, in the plan's spot. */
@@ -186,26 +190,41 @@ figure {
 
 /* Asked when "Stuck" is the answer: the smallest next step, then shown like the plan. */
 .step {
-  display: block;
   margin-top: 24px;
 }
 
-.step input {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 6px;
+.prompt {
+  display: block;
+  color: var(--dim);
+  font: italic 400 15px/1.3 var(--serif);
+}
+
+/* A field with lit corners from the label around it (theme.css), brighter while typing in it. */
+.box {
+  display: flex;
+  margin-top: 8px;
+}
+
+.box input,
+.box textarea {
+  flex: 1;
+  min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: rgb(8 11 22 / 0.6);
+  border: 0;
+  outline: 0;
+  background: none;
   color: var(--starlight);
   font: inherit;
   font-size: 15px;
 }
 
-.step input:focus {
-  border-color: var(--tick-bright);
-  outline: none;
+.box textarea {
+  padding: 12px;
+  resize: none;
+}
+
+.why {
+  margin-top: 20px;
 }
 
 /* Ways back to work: your own links. */
@@ -217,36 +236,17 @@ figure {
 }
 
 .link {
-  display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
   min-width: 0;
-  text-decoration: none;
+  text-align: left;
+  white-space: normal;
 }
 
 .link .host {
-  color: var(--dim);
+  color: var(--faint);
   font-size: 11px;
-}
-
-textarea {
-  box-sizing: border-box;
-  width: 100%;
-  margin-top: 20px;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: rgb(8 11 22 / 0.6);
-  color: var(--starlight);
-  font: inherit;
-  font-size: 15px;
-  resize: none;
-}
-
-textarea:focus {
-  border-color: var(--tick-bright);
-  outline: none;
 }
 
 .actions {
@@ -256,16 +256,23 @@ textarea:focus {
   margin-top: 20px;
 }
 
+/* Waiting isn't off-limits, so the button stays legible while its fill runs. */
 .continue {
   position: relative;
   overflow: hidden;
+}
+
+.continue:disabled {
+  --t: rgb(185 204 255 / 0.35);
+  opacity: 1;
+  color: var(--faint);
 }
 
 /* Fills up as the wait runs. */
 .fill {
   position: absolute;
   inset: 0;
-  background: var(--sky-hover);
+  background: var(--act-fill);
   transform-origin: left;
   transition: transform 1s linear;
 }

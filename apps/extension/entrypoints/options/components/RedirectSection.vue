@@ -218,21 +218,26 @@ function removeLink(id: string) {
         <span class="name">{{ link.title }}</span>
         <span class="detail">{{ link.url }}</span>
       </span>
-      <button type="button" class="text-button" :aria-label="`Remove ${link.title}`" @click="removeLink(link.id)">
+      <button type="button" class="key" :aria-label="`Remove ${link.title}`" @click="removeLink(link.id)">
         Remove
       </button>
     </li>
   </ul>
+  <!-- Fields can't draw the frame's corner ticks themselves, so labels around them do. -->
   <form class="add links" @submit.prevent="addLink">
-    <input v-model="linkTitle" aria-label="Link name" placeholder="Name (optional)" />
-    <input v-model="linkUrl" aria-label="Link address" placeholder="docs.google.com/…" />
-    <button type="submit">Add link</button>
+    <label class="card box">
+      <input v-model="linkTitle" aria-label="Link name" placeholder="Name (optional)" />
+    </label>
+    <label class="card box">
+      <input v-model="linkUrl" aria-label="Link address" placeholder="docs.google.com/…" />
+    </label>
+    <button type="submit" class="key">Add link</button>
   </form>
   <p v-if="linkError" class="error" role="alert">{{ linkError }}</p>
 </template>
 
 <style scoped>
-/* The plan field, framed with corner ticks like the other boxes. */
+/* The plan field, framed with corners that light up while it's being typed in. */
 .plan {
   display: block;
   padding: 0;
@@ -248,19 +253,20 @@ function removeLink(id: string) {
   font: inherit;
 }
 
+.plan input::placeholder {
+  color: var(--faint);
+}
+
 .plan input:focus {
   outline: none;
 }
 
-.plan:focus-within {
-  --t: var(--tick-bright);
-}
-
+/* The wait's settings, in a quiet panel. */
 .rows {
-  padding: 4px 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--sky-raised);
+  padding: 4px 14px;
+  border: 1px solid rgb(220 228 255 / 0.09);
+  border-radius: 8px;
+  background: rgb(8 11 22 / 0.72);
 }
 
 .row {
@@ -268,7 +274,7 @@ function removeLink(id: string) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 40px;
+  min-height: 42px;
 }
 
 .row.sub {
@@ -280,5 +286,9 @@ function removeLink(id: string) {
   margin: -4px 0 8px;
   color: var(--dim);
   font-size: 12px;
+}
+
+.rows :deep(.toggle) {
+  font-size: 14px;
 }
 </style>

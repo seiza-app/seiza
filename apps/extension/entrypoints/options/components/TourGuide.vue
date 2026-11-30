@@ -168,14 +168,13 @@ onUnmounted(() => {
   opacity: 1;
 }
 
-/* The frame, as wide as the page, over whatever's beneath. */
+/* A panel to read, as wide as the page, over whatever's beneath. */
 .tour {
-  --t: var(--tick-bright);
   position: absolute;
   left: 50%;
   width: min(480px, calc(100vw - 32px));
   box-sizing: border-box;
-  padding: 10px 14px 12px;
+  padding: 12px 16px 14px;
   translate: -50% 0;
   box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
   pointer-events: auto;
@@ -199,19 +198,15 @@ onUnmounted(() => {
   margin: 0 0 4px;
 }
 
+/* The step's title, like a line in an observer's logbook (.log-title). */
 h2 {
   display: block;
   margin: 0 0 4px;
   color: var(--starlight);
-  font:
-    400 16px/1.4 system-ui,
-    -apple-system,
-    sans-serif;
-  letter-spacing: 0;
-  text-transform: none;
+  font: italic 400 17px/1.3 var(--serif);
+  letter-spacing: 0.01em;
 }
 
-h2::before,
 h2::after {
   content: none;
 }
@@ -224,15 +219,10 @@ h2::after {
   text-wrap: pretty;
 }
 
-.keys {
+.buttons {
   display: flex;
   gap: 6px;
-  margin-top: 10px;
-}
-
-.next {
-  color: var(--starlight);
-  border-color: var(--tick);
+  margin-top: 12px;
 }
 
 /* Skipping is over on the right, away from Next. */

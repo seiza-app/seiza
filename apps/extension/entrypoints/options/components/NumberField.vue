@@ -13,33 +13,30 @@ function commit(event: Event) {
 </script>
 
 <template>
-  <label class="number">
+  <!-- The label frames the field and its unit, with corners that light up while it's typed in. -->
+  <label class="card number">
     <input type="number" :aria-label="label" :min="min" :max="max" :value="value" @change="commit" />
-    <span>{{ unit }}</span>
+    <span class="unit mono">{{ unit }}</span>
   </label>
 </template>
 
 <style scoped>
 .number {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 6px;
-  color: var(--dim);
+  gap: 2px;
+  padding-right: 8px;
 }
 
 input {
   width: 4.5em;
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--sky-raised);
+  padding: 6px 4px 6px 8px;
+  border: 0;
+  outline: 0;
+  background: none;
   color: var(--starlight);
-  font: inherit;
+  font: 500 13px var(--mono);
   text-align: right;
-}
-
-input:focus {
-  border-color: var(--tick-bright);
-  outline: none;
 }
 </style>

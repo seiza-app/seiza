@@ -18,7 +18,7 @@ const reasons: { id: WhyReason; label: string }[] = [
       v-for="reason in reasons"
       :key="reason.id"
       type="button"
-      class="chip"
+      class="card chip"
       :aria-pressed="why === reason.id"
       @click="why = why === reason.id ? undefined : reason.id"
     >
@@ -37,37 +37,63 @@ fieldset {
   border: 0;
 }
 
+/* The question, in the logbook's italic: something to wonder about, not a form to fill. */
 legend {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   padding: 0;
-  color: var(--faint);
-  font: 10px/1.5 var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.chip {
-  padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: var(--sky-raised);
   color: var(--dim);
+  font: italic 400 15px/1.3 var(--serif);
+}
+
+/* An answer to tap: small lit corners to aim at. The picked one glows like a star. */
+.chip {
+  --t: rgb(185 204 255 / 0.4);
+  --tl: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: #d3d9ec;
   font-size: 13px;
-  transition:
-    background 150ms,
-    color 150ms,
-    transform 300ms var(--spring);
+  transition: transform 300ms var(--spring);
 }
 
-.chip:hover {
-  background: var(--sky-hover);
+.chip::before {
+  border-radius: 3px;
+  background-color: rgb(8 11 22 / 0.8);
 }
 
-.chip[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--glow) 60%, transparent);
-  background: color-mix(in srgb, var(--glow) 14%, var(--sky-raised));
+.chip:not(:disabled):hover,
+.chip:focus-visible {
+  --t: var(--tick-bright);
+  --tl: 9px;
+  color: var(--starlight);
+}
+
+.chip[aria-pressed='true'],
+.chip[aria-pressed='true']:not(:disabled):hover {
+  --t: var(--glow);
   color: var(--starlight);
   transform: scale(1.05);
+}
+
+.chip[aria-pressed='true']::before,
+.chip[aria-pressed='true']:not(:disabled):hover::before {
+  border-color: color-mix(in srgb, var(--glow) 30%, transparent);
+  background-color: color-mix(in srgb, var(--glow) 9%, rgb(8 11 22 / 0.8));
+}
+
+/* The picked answer's star, ahead of its word. */
+.chip[aria-pressed='true']::after {
+  content: '';
+  order: -1;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--glow);
+  box-shadow:
+    0 0 4px 1px var(--glow),
+    0 0 12px 3px color-mix(in srgb, var(--glow) 45%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

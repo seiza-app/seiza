@@ -42,14 +42,17 @@ const index = computed(() => levels.value.findIndex((l) => l.id === level.value)
 </template>
 
 <style scoped>
-/* A segmented switch like the app's: mono choices in a hairline frame, the picked one lit. */
+/*
+ * A segmented switch like the app's: the levels in the clickable blue in a hairline frame, and the
+ * picked one in starlight with a star beside it, over a faint glow that slides to it.
+ */
 .levels {
   position: relative;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   padding: 2px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 4px;
   background: rgb(8 11 22 / 0.55);
 }
 
@@ -61,36 +64,42 @@ const index = computed(() => levels.value.findIndex((l) => l.id === level.value)
   left: 2px;
   width: calc((100% - 4px) / 4);
   border-radius: 2px;
-  background: rgb(220 228 255 / 0.08);
-  box-shadow: inset 0 -1px 0 #cfe0ff;
+  background: rgb(245 200 107 / 0.06);
   transition: transform 450ms var(--spring);
 }
 
 button {
   position: relative;
-  padding: 7px 2px;
+  padding: 6px 2px;
+  border-radius: 2px;
   background: none;
-  color: var(--faint);
-  font: 9.5px var(--mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  transition: color 300ms;
+  color: var(--act);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition:
+    color 300ms,
+    background-color 300ms;
+}
+
+button:not(:disabled, [aria-checked='true']):hover {
+  background: var(--act-fill);
 }
 
 button[aria-checked='true'] {
   color: var(--starlight);
 }
 
-button.restricted[aria-checked='true'] {
-  color: var(--glow);
-}
-
-button:not(:disabled):hover {
-  color: var(--dim);
-}
-
-button[aria-checked='true']:hover {
-  color: var(--starlight);
+button[aria-checked='true']::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 5px 2px 0;
+  border-radius: 50%;
+  background: #ffe6ad;
+  box-shadow: 0 0 5px 1px var(--glow);
+  vertical-align: middle;
 }
 
 button:disabled {

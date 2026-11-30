@@ -77,11 +77,13 @@ provide(previewKey, { values: toRef(props, 'values'), highlight: toRef(props, 'h
   background: var(--sky-hover);
 }
 
+/* The browser window's three buttons, without the glow the theme gives a status dot. */
 .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--sky-raised);
+  box-shadow: none;
 }
 
 .address {
@@ -107,16 +109,37 @@ provide(previewKey, { values: toRef(props, 'values'), highlight: toRef(props, 'h
   margin-top: 6px;
 }
 
+/* Which page of the site is drawn: words in the clickable blue, the one shown with a star. */
 .page-tabs button {
-  padding: 2px 10px;
+  padding: 3px 10px;
+  border-radius: 2px;
   background: none;
-  color: var(--dim);
+  color: var(--act);
   font-size: 12px;
+  transition:
+    color 300ms,
+    background-color 300ms;
+}
+
+.page-tabs button:not([aria-pressed='true']):hover {
+  background: var(--act-fill);
 }
 
 .page-tabs button[aria-pressed='true'] {
-  background: var(--sky-hover);
+  background: rgb(245 200 107 / 0.06);
   color: var(--starlight);
+}
+
+.page-tabs button[aria-pressed='true']::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin: 0 5px 2px 0;
+  border-radius: 50%;
+  background: #ffe6ad;
+  box-shadow: 0 0 5px 1px var(--glow);
+  vertical-align: middle;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,69 +1,59 @@
-/* Buttons shared by every redirect destination, as the app's: worded, framed in hairlines. */
-.primary,
-.secondary {
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: none;
-  font: 11px/1.5 var(--mono);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+/*
+ * Buttons shared by every redirect destination. They're reticle keys (theme.css), a size up for a
+ * whole page: plain words in the clickable blue, with lit corners that close in on hover.
+ */
+.key.primary,
+.key.secondary {
+  padding: 11px 14px;
+  font-size: 14px;
+  line-height: 1.4;
+  text-decoration: none;
   transition:
+    --t 350ms,
+    --tl 350ms var(--ease),
     color 300ms,
-    border-color 300ms,
-    background 300ms,
+    border-color 350ms,
     transform 150ms;
 }
 
-/* Back to focus is the easy choice, so it glows. */
-.primary {
-  border-color: color-mix(in srgb, var(--glow) 55%, transparent);
-  background: color-mix(in srgb, var(--glow) 8%, transparent);
+/* Back to focus is the easy choice, so it glows like a star. */
+.key.primary {
+  --t: color-mix(in srgb, var(--glow) 80%, transparent);
+  --key-bg: color-mix(in srgb, var(--glow) 7%, rgb(8 11 22 / 0.6));
+  border-color: color-mix(in srgb, var(--glow) 35%, transparent);
   color: var(--glow);
   text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 50%, transparent);
 }
 
-.primary:hover {
-  border-color: var(--glow);
-  background: color-mix(in srgb, var(--glow) 14%, transparent);
+.key.primary:not(:disabled):hover {
+  --t: var(--glow);
+  --key-bg: color-mix(in srgb, var(--glow) 12%, rgb(8 11 22 / 0.6));
+  border-color: color-mix(in srgb, var(--glow) 60%, transparent);
+  color: var(--glow);
 }
 
-.secondary {
-  color: var(--dim);
-}
-
-.secondary:not(:disabled):hover {
-  border-color: rgb(220 228 255 / 0.3);
-  color: var(--starlight);
-}
-
-.secondary:disabled {
-  color: var(--faint);
-  cursor: default;
-}
-
-.primary:active,
-.secondary:not(:disabled):active {
+.key.primary:active,
+.key.secondary:not(:disabled):active {
   transform: scale(0.98);
 }
 
+/* A quiet way to open something, like the settings page: words in the clickable blue and a caret. */
 .quiet {
   padding: 4px 0;
   background: none;
-  color: var(--dim);
-  font-size: 13px;
-  text-decoration: underline;
-  text-decoration-color: var(--line-bright);
-  text-underline-offset: 3px;
+  color: var(--act);
+  font-size: 13.5px;
+  transition: color 300ms;
 }
 
 .quiet:hover {
-  color: var(--starlight);
+  color: #dbe5ff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primary,
-  .secondary {
+  .key.primary,
+  .key.secondary,
+  .quiet {
     transition: none;
   }
 }

@@ -168,8 +168,8 @@ function ordinal(n: number): string {
       <h1 class="stuck">Couldn't open {{ siteName || 'this page' }}</h1>
       <p class="body">The browser kept sending it back here. Give it a moment, then try again.</p>
       <div class="actions">
-        <button type="button" class="primary" @click="backToFocus">Back to focus</button>
-        <button type="button" class="secondary" @click="tryAgain">Try again</button>
+        <button type="button" class="key primary" @click="backToFocus">Back to focus</button>
+        <button type="button" class="key secondary" @click="tryAgain">Try again</button>
       </div>
     </div>
 
@@ -202,7 +202,7 @@ function ordinal(n: number): string {
 
     <div v-else-if="!target || (looked && !recipe)" class="card stage">
       <h1>Nothing to open here</h1>
-      <button type="button" class="primary" @click="backToFocus">Back to focus</button>
+      <button type="button" class="key primary" @click="backToFocus">Back to focus</button>
     </div>
   </main>
 </template>
@@ -232,7 +232,7 @@ main {
   letter-spacing: 0.22em;
 }
 
-/* How many tries today, as a small readout with a glowing dot. */
+/* How many tries today, as a small readout by a glowing star. */
 .badge {
   display: flex;
   align-items: center;
@@ -252,9 +252,33 @@ main {
   --c: var(--glow);
 }
 
-/* The page's one frame: the wait, or "off for now" for restricted sites. */
+/*
+ * The page's one frame, a quiet panel to read: the wait, or "off for now" for restricted sites.
+ * A little darker than the sky, with a sheen across the top and a lit top edge, like the app's
+ * reading frames.
+ */
 .stage {
   padding: 24px 22px 22px;
+}
+
+.stage::before {
+  background-color: rgb(8 11 22 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(220 228 255 / 0.12),
+    inset 0 0 32px rgb(220 228 255 / 0.03),
+    0 12px 32px rgb(0 0 0 / 0.3);
+}
+
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(220 228 255 / 0.06), transparent 160px),
+    linear-gradient(115deg, transparent 30%, rgb(220 228 255 / 0.025) 42%, transparent 54%);
 }
 
 .destination {
@@ -266,10 +290,11 @@ main {
   white-space: nowrap;
 }
 
+/* The page's heading, in the logbook's italic. */
 h1 {
   margin: 0 0 24px;
-  font-size: 28px;
-  font-weight: 200;
+  font: italic 400 29px/1.2 var(--serif);
+  letter-spacing: 0.005em;
 }
 
 h1.stuck {

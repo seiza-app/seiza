@@ -86,7 +86,7 @@ describe('popup toggles', () => {
       await flip(popup, 'Grayscale');
       await expect.poll(async () => (await page()).grayscale).toBe(false);
       await expect.poll(() => text(popup)).toContain('Changed for this session');
-      expect(await text(popup)).toContain('SAVE TO WRITING');
+      expect(await text(popup)).toContain('Save to Writing');
 
       const storage = await stored(popup);
       expect(writing(storage).toggles?.grayscale).toBe(true);

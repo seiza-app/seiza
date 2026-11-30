@@ -2,8 +2,9 @@
 import { starPalette } from '@lock-in/core';
 import { useId } from 'vue';
 
-// The color of a profile's stars in the desktop app's night sky. The same picker is in the
-// desktop app (apps/desktop/src/components/StarColorPicker.vue).
+// The color of a profile's stars in the desktop app's night sky: a row of stars, the picked one
+// ringed and aglow. The same picker is in the desktop app
+// (apps/desktop/src/components/StarColorPicker.vue).
 defineProps<{ color: string; profileName: string }>();
 const emit = defineEmits<{ 'update:color': [color: string] }>();
 const group = useId();
@@ -20,7 +21,7 @@ const group = useId();
         :aria-label="entry.name"
         @change="emit('update:color', entry.color)"
       />
-      <span class="dot" :style="{ '--star': entry.color }" aria-hidden="true" />
+      <span class="swatch-dot" :style="{ '--star': entry.color }" aria-hidden="true" />
     </label>
   </div>
 </template>
@@ -29,15 +30,13 @@ const group = useId();
 .colors {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 7px;
 }
 
 .swatch {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
   cursor: pointer;
 }
 
@@ -47,31 +46,36 @@ input {
   pointer-events: none;
 }
 
-.dot {
-  width: 10px;
-  height: 10px;
+.swatch-dot {
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: var(--star);
-  box-shadow: 0 0 6px var(--star);
-  transition: transform 300ms var(--spring);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.12);
+  transition:
+    box-shadow 250ms,
+    transform 300ms var(--spring);
 }
 
-.swatch:hover .dot {
-  transform: scale(1.2);
+.swatch:hover .swatch-dot {
+  transform: scale(1.12);
 }
 
-input:checked + .dot {
-  outline: 2px solid var(--star);
-  outline-offset: 3px;
+/* The picked star: ringed in its own color, and glowing. */
+input:checked + .swatch-dot {
+  box-shadow:
+    0 0 0 2px #0b0f1e,
+    0 0 0 3px var(--star),
+    0 0 14px 3px var(--star);
 }
 
-input:focus-visible + .dot {
-  outline: 2px solid var(--starlight);
-  outline-offset: 3px;
+input:focus-visible + .swatch-dot {
+  outline: 1px solid var(--starlight);
+  outline-offset: 5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot {
+  .swatch-dot {
     transition: none;
   }
 }
