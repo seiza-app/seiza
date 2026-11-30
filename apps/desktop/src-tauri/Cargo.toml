@@ -1,6 +1,6 @@
 [package]
 name = "lock-in"
-version = "0.2.2"
+version = "0.2.3"
 description = "Seiza — a free, open-source focus app"
 authors = ["SortelOne"]
 edition = "2024"
@@ -44,7 +44,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Compressing batches before they're sealed. Already inside Tauri, so it adds no new crates.
 flate2 = "1"
 serde_json = "1"
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 tokio = { version = "1", features = ["time", "io-util", "sync", "macros"] }
 ts-rs = "12"
 interprocess = { version = "2.4", features = ["tokio"] }

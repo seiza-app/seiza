@@ -17,7 +17,19 @@ targets = [
 # when this app uses them directly: Tauri's Linux side pulls in some (the GTK 3 bindings) that
 # can't be swapped out from here.
 unmaintained = "workspace"
-ignore = []
+# Each ignored one says why it can't reach Seiza, and when to look again.
+ignore = [
+  # Private cookies' nonces can repeat after a fork. Tauri uses cookie without its `private`
+  # feature, so PrivateJar isn't built in. The fix (0.18.3, 2026-11-23) is two weeks old on
+  # 2026-12-07: then run `cargo update -p cookie` and drop this.
+  { id = "RUSTSEC-2026-0594", reason = "cookie's private feature isn't used; fix too new until 2026-12-07" },
+  # `Url::origin()` on deeply nested blob: URLs. Seiza never calls origin(). The fix (2.5.9,
+  # 2026-11-20) is two weeks old on 2026-12-04: then run `cargo update -p url` and drop this.
+  { id = "RUSTSEC-2026-0592", reason = "Url::origin() isn't called; fix too new until 2026-12-04" },
+  # Only with the AVX-512 backend, which 4.x only uses on nightly Rust. Seiza builds on stable.
+  # The fix is 5.1, which spake2 (sync pairing) doesn't take yet: drop this when it does.
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend needs nightly; fixed only in 5.x, which spake2 doesn't use yet" },
+]
 
 [licenses]
 # Licenses that can be shipped inside an AGPL-3.0 app. Anything else fails, to be looked at.
