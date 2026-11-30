@@ -300,6 +300,14 @@ watch(
   gap: 10px;
   min-height: 0;
   transform-origin: 50% 60%;
+  /* In a window too short for everything, the page scrolls rather than stacking things on top
+     of each other. It reaches a little past the sides so the satellites circling their frame
+     aren't cut off. */
+  overflow-y: auto;
+  margin-inline: -14px;
+  padding-inline: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(220 228 255 / 0.15) transparent;
 }
 
 /* The day, big, with a quote for it and today's readouts beneath. */
@@ -343,12 +351,22 @@ figcaption::before {
   margin: 0;
 }
 
-/* It gives up room to the window first, its task list scrolling. */
+/* It gives up room to the window first, what came back and the task list scrolling inside it,
+   down to a row of each above the launch box. With nothing listed, it's just the launch box. */
 .thoughts {
   display: flex;
+  flex: none;
   flex-direction: column;
-  min-height: 0;
   padding: 5px 11px;
+}
+
+.thoughts:has(.part) {
+  flex: 0 1 auto;
+  min-height: 104px;
+}
+
+.thoughts:has(.part ~ .part) {
+  min-height: 152px;
 }
 
 .thoughts:focus-within {
@@ -362,14 +380,22 @@ figcaption::before {
   inset: 0;
 }
 
-/* Hairlines between what came back, the task list and the launch box. */
+/* Hairlines between what came back, the task list and the launch box. When the window is too
+   short for everything, these lists shrink and scroll inside the frame, so the launch box below
+   them stays in view and clear of the foot. */
 .part {
+  flex: 0 1 auto;
+  min-height: 44px;
+  overflow-y: auto;
   padding: 4px 0 6px;
   border-bottom: 1px solid var(--line);
+  scrollbar-width: thin;
+  scrollbar-color: rgb(220 228 255 / 0.15) transparent;
 }
 
 .middle {
-  flex: 1;
+  /* Room for the running session, never less than it needs. */
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
   place-items: center;
