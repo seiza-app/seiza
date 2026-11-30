@@ -421,13 +421,13 @@ const tourSteps = computed<(TourStep & { view: View })[]>(() => {
       view: 'sky',
       target: 'start',
       title: 'Start a session',
-      text: 'Pick a profile to lock in. Its timer floats here while it runs, and your first star comes after 5 minutes of focus.',
+      text: 'Pick a profile, then press Start. Its timer floats here while it runs, and your first star comes after 5 minutes of focus.',
     },
     {
       view: 'profiles',
       target: 'profiles',
       title: 'Profiles',
-      text: 'Each profile has its own timer, how strict it is (Gentle, Medium or Hard), apps to close or hide, and a star color. The sites it quiets are set in the browser extension: each one Allowed, Tamed, Redirected or Restricted.',
+      text: 'Each profile has a name, a star color and a length, right on its card. Its tiles open the rest: what happens when the timer is done, apps to close or hide, each site Allowed, Tamed, Redirected or Restricted, the redirect page, and an if-then plan.',
     },
     {
       view: 'sky',
