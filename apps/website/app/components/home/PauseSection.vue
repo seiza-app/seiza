@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
           <li class="key">Reading list ↗ <span>example.com</span></li>
         </ul>
         <div class="actions">
-          <button class="key primary" type="button" @click="note = 'back'">Not now</button>
+          <button class="key easy" type="button" @click="note = 'back'">Not now</button>
           <button class="key go" type="button" :disabled="left > 0" @click="note = 'go'">
             <i :style="{ transform: `scaleX(${1 - left / WAIT})` }" aria-hidden="true"></i><b>Go to Reddit</b>
           </button>

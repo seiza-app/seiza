@@ -374,8 +374,7 @@
 
 .page h4 {
   margin: 0;
-  font-size: clamp(22px, 4cqi, 28px);
-  font-weight: 300;
+  font: italic 400 clamp(22px, 4cqi, 28px) / 1.2 var(--serif);
 }
 
 .page .lead {
@@ -397,12 +396,13 @@
 }
 
 .page figcaption {
-  color: var(--glow);
+  color: var(--dim);
   font-size: 10px;
 }
 
 .page figure p {
   margin: 2px 0 0;
+  font: italic 400 16px/1.35 var(--serif);
 }
 
 .page .links {

@@ -264,6 +264,20 @@ button {
   --key-bg: rgb(185 204 255 / 0.1);
 }
 
+/* The easy way out on the redirect page, like Not now: it glows like a star, as on the real page. */
+.key.easy {
+  --t: color-mix(in srgb, var(--glow) 80%, transparent);
+  border-color: color-mix(in srgb, var(--glow) 35%, transparent);
+  color: var(--glow);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--glow) 50%, transparent);
+}
+
+.key.easy:not(:disabled):hover {
+  --t: var(--glow);
+  border-color: color-mix(in srgb, var(--glow) 60%, transparent);
+  color: var(--glow);
+}
+
 /* A caret on whatever leads somewhere, leaning forward on hover. */
 .caret {
   display: inline-block;

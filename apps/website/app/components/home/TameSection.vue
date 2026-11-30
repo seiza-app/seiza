@@ -129,7 +129,7 @@ onBeforeUnmount(() => clearInterval(countdown));
               <span class="key">Reading list ↗<small>example.com</small></span>
             </div>
             <div class="do">
-              <span class="key primary">Not now</span>
+              <span class="key easy">Not now</span>
               <span class="key go" :class="{ waiting: left > 0 }" :style="{ '--done': String(1 - left / WAIT) }"
                 ><i></i><b>Go to videos.example</b></span
               >

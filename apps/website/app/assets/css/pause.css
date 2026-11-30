@@ -40,9 +40,8 @@
 
 .pause-card h3 {
   margin: 0 0 6px;
-  font-weight: 300;
-  font-size: 26px;
-  line-height: 1.2;
+  font: italic 400 27px/1.2 var(--serif);
+  letter-spacing: 0.005em;
 }
 
 .pause-card .sub {
@@ -75,13 +74,13 @@
 }
 
 .pause-card .plan figcaption {
-  color: var(--glow);
+  color: var(--dim);
   font-size: 10px;
 }
 
 .pause-card .plan p {
   margin: 4px 0 0;
-  font-size: 16px;
+  font: italic 400 17px/1.35 var(--serif);
 }
 
 /* Your own links: keys, though here they're only a picture of them. */
