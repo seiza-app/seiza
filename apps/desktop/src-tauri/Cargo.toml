@@ -34,24 +34,24 @@ serde = { version = "1", features = ["derive"] }
 # Sync (PLAN §8): the pairing's PAKE, the group's encryption, and talking to the sync server.
 # The HTTP client and TLS are the ones the updater already brings, set up the same way.
 spake2 = "0.4"
-chacha20poly1305 = "0.10"
-hkdf = "0.12"
-hmac = "0.12"
-sha2 = "0.10"
-base64 = "0.22"
+chacha20poly1305 = "0.11"
+hkdf = "0.13"
+hmac = "0.13"
+sha2 = "0.11"
+base64 = "0.23"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Compressing batches before they're sealed. Already inside Tauri, so it adds no new crates.
 flate2 = "1"
 serde_json = "1"
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1", features = ["time", "io-util", "sync", "macros"] }
 ts-rs = "12"
 interprocess = { version = "2.4", features = ["tokio"] }
 dirs = "7"
 uuid = { version = "1", features = ["v4"] }
 # Finding and closing browsers that run without the extension during a session.
-sysinfo = { version = "0.39", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 
 # Reading the system's idle time, quitting and hiding apps the way macOS does, hearing when
 # apps launch, reading app bundles, and the first day of the week. All are already used inside Tauri, so they add no new
@@ -74,7 +74,7 @@ libc = "0.2"
 
 [dev-dependencies]
 # A fixed source of randomness for the pairing's test vectors. Already used by spake2.
-rand_core = "0.6"
+rand_core = "0.10"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
