@@ -14,15 +14,15 @@
     "@lock-in/core": "workspace:*",
     "@lock-in/quotes": "workspace:*",
     "@lock-in/recipes": "workspace:*",
-    "vue": "^3.5.44",
+    "vue": "^3.5.45",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^6.0.7",
+    "@vitejs/plugin-vue": "^6.0.11",
     "typescript": "~6.0.3",
-    "vite": "^8.0.16",
-    "vue-tsc": "^3.3.5",
+    "vite": "^8.3.8",
+    "vue-tsc": "^3.3.14",
     "@tauri-apps/cli": "^2"
   }
 }
