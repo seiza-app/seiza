@@ -13,7 +13,7 @@ axum = { version = "0.8", default-features = false, features = ["http1", "json",
 # Live sessions' stream of events (live.rs). Already inside axum, so it adds no new crates.
 futures-util = { version = "0.3", default-features = false }
 tokio = { version = "1", features = ["rt", "macros", "net", "signal", "sync", "time"] }
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Encrypted data travels as base64 in JSON, and tokens are base64 too.
