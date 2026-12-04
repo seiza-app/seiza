@@ -324,7 +324,7 @@ impl Engine {
             settings: self.settings.clone(),
             passes_left: self.passes_left(now),
             browsers: self.browsers.clone(),
-            can_hide_apps: cfg!(target_os = "macos"),
+            can_hide_apps: cfg!(any(target_os = "macos", windows)),
             satellites: self
                 .satellites
                 .iter()

@@ -66,6 +66,25 @@ plist = "1"
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
 
+# Reading the system's idle time and the time since it started, closing, hiding and bringing
+# forward other programs' windows, reading a program's name from its executable, pointing
+# browsers at the bridge through the registry, and reading the Start Menu's shortcuts (`windows`,
+# for the COM interfaces). All are already used inside Tauri.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Power",
+  "Win32_System_RestartManager",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-registry = "0.6"
+
 # The blocker's helper checks who's asking (getpeereid), and the clock reads the time since the
 # computer started (clock.rs). Already used inside Tauri.
 [target.'cfg(unix)'.dependencies]

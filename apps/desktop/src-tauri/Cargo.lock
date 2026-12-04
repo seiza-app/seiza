@@ -2307,6 +2307,9 @@ dependencies = [
  "tokio",
  "ts-rs",
  "uuid",
+ "windows",
+ "windows-registry",
+ "windows-sys 0.61.2",
  "zbus",
 ]
 

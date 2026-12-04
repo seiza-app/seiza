@@ -6,7 +6,7 @@ import Icon from './Icon.vue';
 import SegmentedControl from './SegmentedControl.vue';
 
 // A profile's Apps drawer: apps to close or hide while it runs, each with Close or Hide (Hide only
-// on macOS), picked from the apps installed on this computer.
+// on macOS and Windows), picked from the apps installed on this computer.
 const props = defineProps<{ apps: AppRule[]; canHide: boolean }>();
 const emit = defineEmits<{ 'update:apps': [apps: AppRule[]] }>();
 
@@ -87,7 +87,7 @@ const setAction = (path: string, action: AppAction) =>
       <button class="key" type="button" @click="startPicking"><Icon name="plus" />Add an app</button>
     </div>
 
-    <!-- Hide is only offered on macOS, where Close is the app's own Quit. -->
+    <!-- Hide is only offered on macOS and Windows, which can hide or minimize any app's windows. -->
     <p class="help">
       When a session with this profile starts, each app here is {{ canHide ? 'closed or hidden' : 'closed' }}, and again
       whenever it's opened during the session.
