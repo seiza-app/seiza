@@ -47,7 +47,11 @@ pub fn socket_name() -> io::Result<Name<'static>> {
     #[cfg(windows)]
     {
         use interprocess::local_socket::GenericNamespaced;
-        format!("{IDENTIFIER}.link")
+        // Named pipes are shared by everyone signed in to the computer, so each person's has their
+        // name in it. Otherwise a second person running Seiza at the same time couldn't link. The
+        // app and the bridge both run as that person, so both read the same name.
+        let user = std::env::var("USERNAME").unwrap_or_default();
+        format!("{IDENTIFIER}.{user}.link")
             .to_ns_name::<GenericNamespaced>()
             .map(|name| name.into_owned())
     }

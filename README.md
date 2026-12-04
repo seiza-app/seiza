@@ -65,14 +65,14 @@ To update, run `docker compose pull && docker compose up -d`.
 
 The app and the extension each work on their own. Install both and they link up by themselves, in every browser you use it in.
 
-Windows isn't supported yet. On Linux, the idle check needs GNOME, and blocking without the extension is macOS only for now.
+There's no Windows release yet, but the desktop app builds and runs on Windows from source (see [Getting started](#getting-started)): it links to the extension, ends idle sessions, keeps browsers honest, and closes or hides the apps in app rules. Apps from the Microsoft Store can't be added to app rules yet. On Linux, the idle check needs GNOME, and blocking without the extension is macOS only for now.
 
 ## What's here
 
 ```
 apps/
   extension/     Browser extension (WXT + Vue). Chrome, Brave, Edge, Arc, Firefox, Zen.
-  desktop/       Desktop app (Tauri 2 + Vue). macOS and Linux.
+  desktop/       Desktop app (Tauri 2 + Vue). macOS and Linux, and Windows from source.
   sync-server/   Self-hosted sync server (Rust, axum + SQLite, one Docker image).
   website/       Product website (Nuxt, static, on Cloudflare Workers).
 packages/

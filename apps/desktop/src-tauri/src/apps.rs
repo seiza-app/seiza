@@ -27,7 +27,7 @@ pub struct AppRule {
 pub enum AppAction {
     /// Quit it, as if you'd chosen Quit from its menu.
     Close,
-    /// Hide its windows, leaving it running (macOS only).
+    /// Hide its windows, leaving it running (macOS and Windows only).
     Hide,
 }
 
@@ -168,7 +168,7 @@ fn find_installed() -> Vec<InstalledApp> {
 }
 
 /// Reads a desktop entry's name and the program its command runs.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", all(test, unix)))]
 fn desktop_entry(text: &str) -> Option<InstalledApp> {
     let mut in_entry = false;
     let (mut name, mut exec, mut hidden) = (None, None, false);
@@ -204,7 +204,7 @@ fn desktop_entry(text: &str) -> Option<InstalledApp> {
 }
 
 /// The real file a command runs, following links, as the system reports a running program's.
-#[cfg(any(target_os = "linux", test))]
+#[cfg(any(target_os = "linux", all(test, unix)))]
 fn find_program(program: &str) -> Option<std::path::PathBuf> {
     if program.contains('/') {
         return std::fs::canonicalize(program).ok();
@@ -213,8 +213,104 @@ fn find_program(program: &str) -> Option<std::path::PathBuf> {
     std::env::split_paths(&paths).find_map(|dir| std::fs::canonicalize(dir.join(program)).ok())
 }
 
-/// Windows support comes later, with the rest of the Windows version.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// On Windows, the Start Menu's shortcuts, for everyone and for this user, that start a program.
+/// Uninstallers and shortcuts that only use a Windows program to do something else are left
+/// out. Several shortcuts can start the same program, so each program is listed once, under
+/// the shortcut that starts it plainly. Apps from the Microsoft Store have no shortcut there, so
+/// they can't be added yet.
+#[cfg(windows)]
+fn find_installed() -> Vec<InstalledApp> {
+    let programs = std::path::Path::new("Microsoft\\Windows\\Start Menu\\Programs");
+    let mut dirs = Vec::new();
+    dirs.extend(dirs::data_dir().map(|data| data.join(programs)));
+    dirs.extend(std::env::var_os("ProgramData").map(|data| std::path::PathBuf::from(data).join(programs)));
+    let mut shortcuts = Vec::new();
+    for dir in &dirs {
+        find_shortcuts(dir, 0, &mut shortcuts);
+    }
+    // Shortcuts are read through COM, which is set up per thread, so it gets a thread of its own.
+    let mut apps: Vec<(InstalledApp, bool)> = std::thread::spawn(move || {
+        crate::shortcuts::read(&shortcuts)
+            .into_iter()
+            .filter_map(|(name, shortcut)| windows_app(name, shortcut))
+            .collect()
+    })
+    .join()
+    .unwrap_or_default();
+    // Plain shortcuts first, then by name, so each program keeps its plainest name.
+    apps.sort_by_key(|(app, has_arguments)| (*has_arguments, app.name.to_lowercase()));
+    let mut seen = HashSet::new();
+    apps.into_iter()
+        .filter(|(app, _)| seen.insert(app.path.to_lowercase()))
+        .map(|(app, _)| app)
+        .collect()
+}
+
+/// The `.lnk` files in a Start Menu folder and the folders inside it.
+#[cfg(windows)]
+fn find_shortcuts(dir: &Path, depth: usize, found: &mut Vec<std::path::PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() && depth < 4 {
+            find_shortcuts(&path, depth + 1, found);
+        } else if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("lnk")) {
+            found.push(path);
+        }
+    }
+}
+
+/// The app a Start Menu shortcut starts, named after the shortcut, if it starts a program, and
+/// whether the shortcut passes it anything.
+#[cfg(windows)]
+fn windows_app(name: String, shortcut: crate::shortcuts::Shortcut) -> Option<(InstalledApp, bool)> {
+    if name.to_lowercase().contains("uninstall") {
+        return None;
+    }
+    let target = launched_program(&shortcut.target, &shortcut.arguments);
+    let is_program = target.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("exe"));
+    let stem = target.file_stem()?.to_str()?.to_lowercase();
+    if !is_program || stem.starts_with("unins") {
+        return None;
+    }
+    // As the system writes it, so it matches the path of the program when it runs.
+    let path = crate::processes::known_path(&std::fs::canonicalize(&target).ok()?);
+    let path = crate::processes::without_verbatim_prefix(&path);
+    let has_arguments = !shortcut.arguments.trim().is_empty();
+    if let Some(windows) = std::env::var_os("SystemRoot") {
+        let windows = windows.to_string_lossy().to_lowercase();
+        let lower = path.to_lowercase();
+        // A Windows program given something to do (a command prompt set up for some tools, an
+        // uninstaller, a folder) isn't an app of its own, and Windows\Installer holds only icons.
+        if (has_arguments && lower.starts_with(&windows)) || lower.starts_with(&format!("{windows}\\installer\\")) {
+            return None;
+        }
+    }
+    Some((InstalledApp { name, path }, has_arguments))
+}
+
+/// The program a shortcut ends up running. Apps that update themselves with Squirrel (Discord,
+/// Slack and others) are started through their updater, `Update.exe --processStart Discord.exe`,
+/// which runs the newest copy of the program; they're known by the launcher of that name beside
+/// it (`processes::known_path`).
+#[cfg(windows)]
+fn launched_program(target: &Path, arguments: &str) -> std::path::PathBuf {
+    let is_updater = target
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("Update.exe"));
+    let mut words = arguments.split_whitespace().map(|word| word.trim_matches('"'));
+    let started = words
+        .by_ref()
+        .find(|word| word.eq_ignore_ascii_case("--processStart"))
+        .and_then(|_| words.next());
+    match (is_updater, started, target.parent()) {
+        (true, Some(program), Some(dir)) => dir.join(program),
+        _ => target.to_path_buf(),
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn find_installed() -> Vec<InstalledApp> {
     Vec::new()
 }
@@ -288,6 +384,43 @@ mod tests {
         assert!(looser(&close, &[rule("Discord", AppAction::Hide), close[1].clone()]));
     }
 
+    /// Reads this computer's Start Menu. What's there differs from one computer to the next, so
+    /// it only runs when asked, to look at: `cargo test lists_ -- --ignored --nocapture`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn lists_the_start_menus_apps() {
+        let apps = installed();
+        for app in &apps {
+            println!("{:<32} {}", app.name, app.path);
+        }
+        assert!(!apps.is_empty(), "the Start Menu has no apps");
+        assert!(apps.iter().all(|app| Path::new(&app.path).is_file()));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn follows_updaters_to_the_app_they_start() {
+        let discord = Path::new(r"C:\Users\me\AppData\Local\Discord\Update.exe");
+        assert_eq!(
+            launched_program(discord, "--processStart Discord.exe"),
+            Path::new(r"C:\Users\me\AppData\Local\Discord\Discord.exe")
+        );
+        assert_eq!(
+            launched_program(
+                discord,
+                r#"--processStart "Discord.exe" --process-start-args "--start-minimized""#
+            ),
+            Path::new(r"C:\Users\me\AppData\Local\Discord\Discord.exe")
+        );
+        // Anything else is the program it names.
+        let steam = Path::new(r"C:\Program Files (x86)\Steam\steam.exe");
+        assert_eq!(launched_program(steam, "-silent"), steam);
+        assert_eq!(launched_program(discord, ""), discord);
+    }
+
+    // Menu entries are Linux's, and the test needs `sh`, which Windows doesn't have.
+    #[cfg(unix)]
     #[test]
     fn reads_desktop_entries() {
         let sh = find_program("sh").expect("sh is on the PATH");

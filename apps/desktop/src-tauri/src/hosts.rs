@@ -1,6 +1,9 @@
-// Tells browsers how to start the bridge: a small "host manifest" in each installed browser's
-// NativeMessagingHosts folder, naming Seiza's executable and the extension allowed to use it.
-// They're written on every launch, so they always point at the app wherever it's installed.
+// Tells browsers how to start the bridge: a small "host manifest" naming Seiza's executable and
+// the extension allowed to use it. On macOS and Linux it goes in each installed browser's
+// NativeMessagingHosts folder. Windows browsers look in the registry instead, so there the
+// manifests go in Seiza's own data folder, and a registry value under HKEY_CURRENT_USER points
+// each installed browser at them. They're written on every launch, so they always point at the
+// app wherever it's installed.
 
 use std::path::{Path, PathBuf};
 
@@ -22,11 +25,30 @@ enum Family {
     Firefox,
 }
 
-/// A browser's own data folder, and where it looks for host manifests inside it.
+/// A browser that may be installed, and where its host manifest goes.
 struct Browser {
+    /// The browser's own data folder: it's installed if this is there.
     dir: PathBuf,
-    hosts: &'static str,
+    /// The host manifest's file.
+    manifest: PathBuf,
     family: Family,
+    /// On Windows, the registry keys under HKEY_CURRENT_USER\Software whose NativeMessagingHosts
+    /// the browser reads. Empty elsewhere.
+    keys: &'static [&'static str],
+}
+
+impl Browser {
+    /// A browser that reads host manifests from a folder inside its own data folder.
+    #[cfg(any(unix, test))]
+    fn in_folder(dir: PathBuf, hosts: &str, family: Family) -> Self {
+        let manifest = dir.join(hosts).join(format!("{HOST_NAME}.json"));
+        Browser {
+            dir,
+            manifest,
+            family,
+            keys: &[],
+        }
+    }
 }
 
 /// The browsers Seiza knows how to link to on this computer.
@@ -45,18 +67,18 @@ fn browsers() -> Vec<Browser> {
             "Arc/User Data",
         ];
         for dir in chrome {
-            list.push(Browser {
-                dir: support.join(dir),
-                hosts: "NativeMessagingHosts",
-                family: Family::Chrome,
-            });
+            list.push(Browser::in_folder(
+                support.join(dir),
+                "NativeMessagingHosts",
+                Family::Chrome,
+            ));
         }
         for dir in ["Mozilla", "zen"] {
-            list.push(Browser {
-                dir: support.join(dir),
-                hosts: "NativeMessagingHosts",
-                family: Family::Firefox,
-            });
+            list.push(Browser::in_folder(
+                support.join(dir),
+                "NativeMessagingHosts",
+                Family::Firefox,
+            ));
         }
     }
     #[cfg(target_os = "linux")]
@@ -71,24 +93,68 @@ fn browsers() -> Vec<Browser> {
                 "vivaldi",
             ];
             for dir in chrome {
-                list.push(Browser {
-                    dir: config.join(dir),
-                    hosts: "NativeMessagingHosts",
-                    family: Family::Chrome,
-                });
+                list.push(Browser::in_folder(
+                    config.join(dir),
+                    "NativeMessagingHosts",
+                    Family::Chrome,
+                ));
             }
         }
         if let Some(home) = dirs::home_dir() {
             for dir in [".mozilla", ".zen"] {
-                list.push(Browser {
-                    dir: home.join(dir),
-                    hosts: "native-messaging-hosts",
-                    family: Family::Firefox,
-                });
+                list.push(Browser::in_folder(
+                    home.join(dir),
+                    "native-messaging-hosts",
+                    Family::Firefox,
+                ));
             }
         }
     }
-    // Windows finds host manifests through the registry instead; that comes with Windows support.
+    #[cfg(windows)]
+    if let (Some(local), Some(roaming), Some(seiza)) =
+        (dirs::data_local_dir(), dirs::data_dir(), crate::link::data_dir())
+    {
+        // Every Chrome-family browser shares one manifest, and every Firefox-family one another.
+        let hosts = seiza.join("NativeMessagingHosts");
+        let chrome_manifest = hosts.join("chrome").join(format!("{HOST_NAME}.json"));
+        let firefox_manifest = hosts.join("firefox").join(format!("{HOST_NAME}.json"));
+        // Each reads the key named after it. Edge reads Chrome's too, and Vivaldi has used
+        // either, so it gets both.
+        let chrome: [(&str, &'static [&'static str]); 6] = [
+            ("Google/Chrome/User Data", &["Google\\Chrome"]),
+            ("Google/Chrome Beta/User Data", &["Google\\Chrome"]),
+            ("Google/Chrome for Testing/User Data", &["Google\\Chrome for Testing"]),
+            ("Chromium/User Data", &["Chromium"]),
+            (
+                "BraveSoftware/Brave-Browser/User Data",
+                &["BraveSoftware\\Brave-Browser"],
+            ),
+            ("Vivaldi/User Data", &["Vivaldi", "Google\\Chrome"]),
+        ];
+        for (dir, keys) in chrome {
+            list.push(Browser {
+                dir: local.join(dir),
+                manifest: chrome_manifest.clone(),
+                family: Family::Chrome,
+                keys,
+            });
+        }
+        list.push(Browser {
+            dir: local.join("Microsoft/Edge/User Data"),
+            manifest: chrome_manifest,
+            family: Family::Chrome,
+            keys: &["Microsoft\\Edge"],
+        });
+        // Zen is built from Firefox, and reads Firefox's key.
+        for dir in ["Mozilla/Firefox", "zen"] {
+            list.push(Browser {
+                dir: roaming.join(dir),
+                manifest: firefox_manifest.clone(),
+                family: Family::Firefox,
+                keys: &["Mozilla"],
+            });
+        }
+    }
     list
 }
 
@@ -112,8 +178,8 @@ fn manifest(family: Family, executable: &Path) -> Value {
     manifest
 }
 
-/// Writes the host manifest for every installed browser. Returns the files it wrote or
-/// left as they were, and skips browsers that aren't installed.
+/// Writes the host manifest for every installed browser, and on Windows points the browser at
+/// it. Returns the files it wrote or left as they were, and skips browsers that aren't installed.
 pub fn install(executable: &Path) -> Vec<std::io::Result<PathBuf>> {
     install_into(&browsers(), executable)
 }
@@ -123,16 +189,43 @@ fn install_into(browsers: &[Browser], executable: &Path) -> Vec<std::io::Result<
         .iter()
         .filter(|browser| browser.dir.is_dir())
         .map(|browser| {
-            let dir = browser.dir.join(browser.hosts);
-            let file = dir.join(format!("{HOST_NAME}.json"));
+            let file = &browser.manifest;
             let contents = serde_json::to_string_pretty(&manifest(browser.family, executable))?;
-            if std::fs::read_to_string(&file).ok().as_deref() != Some(contents.as_str()) {
-                std::fs::create_dir_all(&dir)?;
-                std::fs::write(&file, contents)?;
+            if std::fs::read_to_string(file).ok().as_deref() != Some(contents.as_str()) {
+                if let Some(dir) = file.parent() {
+                    std::fs::create_dir_all(dir)?;
+                }
+                std::fs::write(file, contents)?;
             }
-            Ok(file)
+            for key in browser.keys {
+                register(key, file)?;
+            }
+            Ok(file.clone())
         })
         .collect()
+}
+
+/// Points a browser that reads `HKEY_CURRENT_USER\Software\<key>\NativeMessagingHosts` at the
+/// host manifest. Left as it is if it already points there.
+#[cfg(windows)]
+fn register(key: &str, manifest: &Path) -> std::io::Result<()> {
+    let manifest = manifest
+        .to_str()
+        .ok_or_else(|| std::io::Error::other("the manifest's path isn't valid Unicode"))?;
+    let key = windows_registry::CURRENT_USER
+        .create(format!("Software\\{key}\\NativeMessagingHosts\\{HOST_NAME}"))
+        .map_err(std::io::Error::other)?;
+    // The key's default value, which has no name.
+    if key.get_string("").ok().as_deref() != Some(manifest) {
+        key.set_string("", manifest).map_err(std::io::Error::other)?;
+    }
+    Ok(())
+}
+
+/// Only Windows browsers look in the registry, and only they have keys to register.
+#[cfg(not(windows))]
+fn register(_key: &str, _manifest: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 #[cfg(test)]
@@ -163,16 +256,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("lock-in-hosts-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(root.join("Chrome")).unwrap();
         let browsers = [
-            Browser {
-                dir: root.join("Chrome"),
-                hosts: "NativeMessagingHosts",
-                family: Family::Chrome,
-            },
-            Browser {
-                dir: root.join("Missing"),
-                hosts: "NativeMessagingHosts",
-                family: Family::Firefox,
-            },
+            Browser::in_folder(root.join("Chrome"), "NativeMessagingHosts", Family::Chrome),
+            Browser::in_folder(root.join("Missing"), "NativeMessagingHosts", Family::Firefox),
         ];
 
         let written: Vec<_> = install_into(&browsers, Path::new("/bin/lock-in"))

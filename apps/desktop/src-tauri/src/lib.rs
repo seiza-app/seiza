@@ -23,6 +23,8 @@ mod samples;
 mod satellites;
 mod session;
 mod settings;
+#[cfg(windows)]
+mod shortcuts;
 mod sites;
 mod store;
 mod sync;

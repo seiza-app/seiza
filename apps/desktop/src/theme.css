@@ -42,6 +42,26 @@
   color-scheme: dark;
 }
 
+/* Some pages fit the window and some scroll it. Where scrollbars take up room (Windows), the room
+   is kept on both sides whether or not there's one, so moving between pages doesn't shift
+   everything sideways and the page stays centered. Where they float over the page (macOS), this
+   changes nothing. The app scrolls inside its own window-sized box rather than the page itself:
+   the sky (NightSky.vue) and the veil over it are fixed to the window, and only that way do they
+   reach under the scrollbar's room too, instead of leaving bare strips at the sides. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+#app {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(220 228 255 / 0.15) transparent;
+}
+
 body {
   margin: 0;
   background: var(--sky);
