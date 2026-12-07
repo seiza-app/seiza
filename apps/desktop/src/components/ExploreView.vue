@@ -67,8 +67,7 @@ function saveName() {
     </form>
     <p v-else class="corner tl mono">
       <template v-if="aimed">
-        <b>{{ aimed.name }}</b
-        ><br />{{ range(aimed.weekStart) }}
+        <b>{{ aimed.name }}</b><br />{{ range(aimed.weekStart) }}
       </template>
       <template v-else>Drag to look around<br />Scroll to zoom</template>
     </p>
@@ -80,12 +79,10 @@ function saveName() {
       >
     </p>
     <p class="corner bl mono">
-      Stars <b>{{ String(starCount).padStart(3, '0') }}</b
-      ><br />Weeks <b>{{ counted(weekCount) }}</b>
+      Stars <b>{{ String(starCount).padStart(3, '0') }}</b><br />Weeks <b>{{ counted(weekCount) }}</b>
     </p>
     <p class="corner br mono">
-      Planets <b>{{ counted(planetCount) }}</b
-      ><br />Stardust <b>{{ stardust.toLocaleString() }}</b>
+      Planets <b>{{ counted(planetCount) }}</b><br />Stardust <b>{{ stardust.toLocaleString() }}</b>
     </p>
     <span class="cross" aria-hidden="true" />
 
