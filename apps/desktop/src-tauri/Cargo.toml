@@ -92,8 +92,9 @@ libc = "0.2"
 
 
 [dev-dependencies]
-# A fixed source of randomness for the pairing's test vectors. Already used by spake2.
-rand_core = "0.10"
+# A fixed source of randomness for the pairing's test vectors. Already used by spake2, and it
+# has to be the same version spake2 takes: 0.6 until spake2 moves on.
+rand_core = "0.6"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

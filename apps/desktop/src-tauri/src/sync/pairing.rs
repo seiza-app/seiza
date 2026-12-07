@@ -18,10 +18,9 @@ use std::fmt;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use chacha20poly1305::aead::OsRng;
-use chacha20poly1305::aead::rand_core::RngCore;
+use chacha20poly1305::aead::Generate;
 use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use spake2::{Ed25519Group, Identity, Password, Spake2};
@@ -52,7 +51,7 @@ impl Code {
     pub fn new(slot: &str) -> Self {
         let words = std::array::from_fn(|_| {
             // 2048 is a power of two, so taking the low 11 bits favors no word.
-            let index = OsRng.next_u32() as usize % 2048;
+            let index = u32::generate() as usize % 2048;
             WORDS.lines().nth(index).expect("the list has 2048 words")
         });
         Self {
@@ -515,7 +514,8 @@ mod tests {
     /// Always the same bytes, so SPAKE2's messages and key come out the same every run.
     struct Fixed(u8);
 
-    impl RngCore for Fixed {
+    // SPAKE2 takes its randomness through rand_core 0.6, whatever the ciphers use.
+    impl rand_core::RngCore for Fixed {
         fn next_u32(&mut self) -> u32 {
             u32::from_le_bytes([self.0; 4])
         }

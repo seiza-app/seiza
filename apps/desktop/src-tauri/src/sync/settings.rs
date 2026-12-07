@@ -175,6 +175,7 @@ pub fn computer_name() -> String {
         }
     }
     sysinfo::System::host_name()
+        .ok()
         .map(|name| name.trim_end_matches(".local").to_owned())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "This computer".to_owned())

@@ -25,7 +25,7 @@ fn refresh_kind() -> ProcessRefreshKind {
 /// The process with this id, if it's still running.
 pub fn find(pid: u32) -> Option<Running> {
     let pid = Pid::from_u32(pid);
-    let mut system = System::new();
+    let mut system = System::new().ok()?;
     system.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, refresh_kind());
     let path = known_path(system.process(pid)?.exe()?);
     Some(Running {
@@ -38,7 +38,9 @@ pub fn find(pid: u32) -> Option<Running> {
 /// The running programs started from any of these files. A browser runs as many processes,
 /// so only the main one counts: the one whose parent isn't the same program.
 pub fn running(paths: &[PathBuf]) -> Vec<Running> {
-    let mut system = System::new();
+    let Ok(mut system) = System::new() else {
+        return Vec::new();
+    };
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh_kind());
     let exe = |pid: Pid| system.process(pid).and_then(|p| p.exe()).map(known_path);
     system
@@ -107,7 +109,7 @@ pub fn without_verbatim_prefix(path: &Path) -> String {
 /// Windows needs this: elsewhere a program's parent is what started it.
 #[cfg(windows)]
 pub fn launcher(pid: u32) -> Option<u32> {
-    let mut system = System::new();
+    let mut system = System::new().ok()?;
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
     let mut child = system.process(Pid::from_u32(pid))?;
     // A prompt that starts a prompt is as far as browsers go; a few more is plenty.
@@ -139,7 +141,9 @@ pub fn quit(pid: u32) -> bool {
     #[cfg(not(windows))]
     {
         let pid = Pid::from_u32(pid);
-        let mut system = System::new();
+        let Ok(mut system) = System::new() else {
+            return false;
+        };
         system.refresh_processes_specifics(ProcessesToUpdate::Some(&[pid]), true, refresh_kind());
         system
             .process(pid)
@@ -585,7 +589,7 @@ mod tests {
             .unwrap();
         let ping = (0..200)
             .find_map(|_| {
-                let mut system = System::new();
+                let mut system = System::new().unwrap();
                 system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
                 let found = system
                     .processes()
@@ -605,7 +609,7 @@ mod tests {
         // Not through a prompt: the parent itself.
         assert_eq!(launcher(prompt.id()), Some(std::process::id()));
 
-        let mut system = System::new();
+        let mut system = System::new().unwrap();
         system.refresh_processes_specifics(ProcessesToUpdate::Some(&[Pid::from_u32(ping)]), true, refresh_kind());
         if let Some(process) = system.process(Pid::from_u32(ping)) {
             process.kill();

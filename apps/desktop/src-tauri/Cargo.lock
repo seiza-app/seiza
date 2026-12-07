@@ -2362,7 +2362,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "plist",
- "rand_core 0.10.1",
+ "rand_core 0.6.4",
  "reqwest",
  "rusqlite",
  "rustls",
