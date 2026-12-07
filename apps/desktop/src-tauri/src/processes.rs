@@ -46,8 +46,11 @@ pub fn running(paths: &[PathBuf]) -> Vec<Running> {
         .iter()
         .filter_map(|(&pid, process)| {
             let path = known_path(process.exe()?);
-            let wanted = paths.contains(&path);
-            let main = process.parent().and_then(exe).as_ref() != Some(&path);
+            let wanted = paths.iter().any(|wanted| same_path(wanted, &path));
+            let main = !process
+                .parent()
+                .and_then(exe)
+                .is_some_and(|parent| same_path(&parent, &path));
             (wanted && main).then(|| Running {
                 pid: pid.as_u32(),
                 name: display_name(&path),
@@ -55,6 +58,17 @@ pub fn running(paths: &[PathBuf]) -> Vec<Running> {
             })
         })
         .collect()
+}
+
+/// Whether two paths name the same program. Windows ignores case in paths, and a running
+/// program's path keeps the case it was started with (`C:\WINDOWS\system32\…`), which can differ
+/// from the file's own, as an app rule has it.
+pub fn same_path(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        a.as_os_str().eq_ignore_ascii_case(b.as_os_str())
+    } else {
+        a == b
+    }
 }
 
 /// The path a program is known by: the file it runs from, except for apps that update
@@ -643,6 +657,15 @@ mod tests {
             shell.try_wait().unwrap().is_some()
         });
         assert!(gone, "PowerShell didn't close");
+    }
+
+    #[test]
+    fn compares_paths_as_the_system_does() {
+        let on_disk = Path::new(r"C:\Windows\System32\mstsc.exe");
+        let started = Path::new(r"C:\WINDOWS\system32\mstsc.exe");
+        assert!(same_path(on_disk, on_disk));
+        assert_eq!(same_path(on_disk, started), cfg!(windows));
+        assert!(!same_path(on_disk, Path::new(r"C:\Windows\System32\notepad.exe")));
     }
 
     #[test]

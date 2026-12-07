@@ -73,7 +73,9 @@ impl AppWatch {
         running
             .iter()
             .filter_map(|process| {
-                let rule = rules.iter().find(|r| Path::new(&r.path) == process.path)?;
+                let rule = rules
+                    .iter()
+                    .find(|r| crate::processes::same_path(Path::new(&r.path), &process.path))?;
                 Some(match rule.action {
                     AppAction::Close => Action::Close {
                         pid: process.pid,

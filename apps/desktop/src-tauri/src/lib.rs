@@ -308,7 +308,11 @@ fn watch_session(app: &AppHandle, session_id: Option<String>) {
                 if !browser_paths.is_empty() {
                     let browsers: Vec<_> = running
                         .into_iter()
-                        .filter(|process| browser_paths.contains(&process.path))
+                        .filter(|process| {
+                            browser_paths
+                                .iter()
+                                .any(|path| processes::same_path(path, &process.path))
+                        })
                         .collect();
                     let linked = link::linked_browsers(&app);
                     for action in browser_watch.check(now, &browsers, &linked, response) {
