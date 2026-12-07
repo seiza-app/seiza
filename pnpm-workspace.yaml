@@ -14,6 +14,20 @@ minimumReleaseAgeExclude:
   - '@simple-git/*'
   - '@nuxt/devtools*'
   - node-forge # GHSA-5x38-2vff-x55p and four others, fixed in 1.4.1, through Nuxt's dev server
+  # Exempt until 13 December 2026 (cross-spawn 7.1.2) and 16 December (tar 8.0.5), then remove them.
+  - cross-spawn # GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh, fixed in 7.1.0
+  - tar # GHSA advisories against every 7.x, fixed in 8.0.2
+
+# Nuxt's dependencies haven't caught up with these fixes yet. Remove each once `pnpm why` shows
+# the fixed version arriving without it.
+overrides:
+  # Through Nuxt's devtools (execa).
+  cross-spawn@7: ^7.1.2
+  # Through Nuxt's devtools. 8.23.0 is old enough already.
+  ws@8: ^8.23.0
+  # Through nitropack's file tracer (@vercel/nft). node-pre-gyp asks for tar 7, but nft only uses
+  # it to find prebuilt binaries, which tar never touches.
+  '@mapbox/node-pre-gyp>tar': ~8.0.2
 
 allowBuilds:
   esbuild: false
