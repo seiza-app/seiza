@@ -75,14 +75,9 @@ pub fn run() -> i32 {
 
         let (receive, mut send) = stream.split();
         // Tells the app which browser this is, so it can tell if that browser runs without the
-        // extension. The browser started this process, so it's the parent. (Windows starts it
-        // through cmd.exe, so this waits for Windows support.)
-        #[cfg(unix)]
-        {
-            let line = format!(
-                "{{\"type\":\"bridge\",\"browserPid\":{}}}\n",
-                std::os::unix::process::parent_id()
-            );
+        // extension.
+        if let Some(pid) = browser_pid() {
+            let line = format!("{{\"type\":\"bridge\",\"browserPid\":{pid}}}\n");
             let _ = send.write_all(line.as_bytes());
         }
         let to_browser = Arc::clone(&stdout);
@@ -117,6 +112,18 @@ pub fn run() -> i32 {
             return 0;
         }
     }
+}
+
+/// The browser that started this process. On macOS and Linux that's the parent. Windows
+/// browsers may start it through a command prompt (Chrome-family ones do), so there it's the
+/// first program up the line that isn't one.
+fn browser_pid() -> Option<u32> {
+    #[cfg(unix)]
+    return Some(std::os::unix::process::parent_id());
+    #[cfg(windows)]
+    return crate::processes::launcher(std::process::id());
+    #[cfg(not(any(unix, windows)))]
+    None
 }
 
 /// Reads one message from the browser. Returns `None` for a message that's skipped: too big,

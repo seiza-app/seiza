@@ -90,14 +90,16 @@ onMounted(() => {
   focusNext();
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
-  window.addEventListener('scroll', onResize, { passive: true });
+  // The app scrolls inside its own box (theme.css), whose scrolling only reaches the window on the
+  // way down, so it's heard then.
+  window.addEventListener('scroll', onResize, { passive: true, capture: true });
 });
 onUnmounted(() => {
   cancelAnimationFrame(settling);
   resized.disconnect();
   window.removeEventListener('keydown', onKey);
   window.removeEventListener('resize', onResize);
-  window.removeEventListener('scroll', onResize);
+  window.removeEventListener('scroll', onResize, { capture: true });
 });
 </script>
 

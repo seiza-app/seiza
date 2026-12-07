@@ -29,8 +29,29 @@ pub fn system_idle_ms() -> Option<i64> {
     i64::try_from(ms).ok()
 }
 
-/// Windows support comes later, with the rest of the Windows version.
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// Milliseconds since the last keyboard or mouse input, or None where the system can't say.
+#[cfg(windows)]
+pub fn system_idle_ms() -> Option<i64> {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+
+    let mut info = LASTINPUTINFO {
+        cbSize: size_of::<LASTINPUTINFO>() as u32,
+        dwTime: 0,
+    };
+    // SAFETY: `info` is a valid LASTINPUTINFO for the call to write into, with its size set as
+    // the call asks.
+    if unsafe { GetLastInputInfo(&mut info) } == 0 {
+        return None;
+    }
+    // Both count milliseconds since the computer started in 32 bits, which wraps around every
+    // 49.7 days, so the difference is taken the same way and stays right across a wrap.
+    // SAFETY: takes nothing and can't fail.
+    let now = unsafe { GetTickCount() };
+    Some(i64::from(now.wrapping_sub(info.dwTime)))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub fn system_idle_ms() -> Option<i64> {
     None
 }
@@ -91,7 +112,7 @@ mod tests {
         assert_eq!(watch.check(61 * MIN, 0), 61 * MIN);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", windows))]
     #[test]
     fn reads_the_system_idle_time() {
         assert!(system_idle_ms().is_some_and(|ms| ms >= 0));

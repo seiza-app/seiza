@@ -55,7 +55,7 @@ impl Clock {
 }
 
 /// The time since the computer started, sleep included, in milliseconds. Rust's `Instant`
-/// leaves sleep out on both systems.
+/// leaves sleep out on every system.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 fn boot_ms() -> Option<i64> {
     // On macOS, CLOCK_MONOTONIC counts sleep; on Linux, that's CLOCK_BOOTTIME.
@@ -71,7 +71,15 @@ fn boot_ms() -> Option<i64> {
     (read == 0).then(|| time.tv_sec as i64 * 1000 + time.tv_nsec as i64 / 1_000_000)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// On Windows, GetTickCount64 counts sleep and hibernation too.
+#[cfg(windows)]
+fn boot_ms() -> Option<i64> {
+    // SAFETY: takes nothing and can't fail.
+    let ms = unsafe { windows_sys::Win32::System::SystemInformation::GetTickCount64() };
+    i64::try_from(ms).ok()
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 fn boot_ms() -> Option<i64> {
     None
 }

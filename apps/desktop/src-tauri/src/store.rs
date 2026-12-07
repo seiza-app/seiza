@@ -786,6 +786,8 @@ mod tests {
             .unwrap();
         let reopened = Store::open(&path).unwrap();
         assert_eq!(reopened.load::<i32>("k").unwrap().map(|s| s.value), Some(1));
+        // Windows can't delete a file that's still open.
+        drop(reopened);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
