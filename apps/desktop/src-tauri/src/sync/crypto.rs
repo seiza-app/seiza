@@ -5,7 +5,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng, Payload};
+use chacha20poly1305::aead::{Aead, Generate, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 
 /// The first byte of everything sealed, so the format can change later.
@@ -49,7 +49,8 @@ pub struct GroupKey([u8; 32]);
 
 impl GroupKey {
     pub fn generate() -> Self {
-        Self(XChaCha20Poly1305::generate_key(&mut OsRng).into())
+        // From the system's own secure random source.
+        Self(<[u8; 32]>::generate())
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
@@ -96,7 +97,8 @@ fn associated_data(purpose: Purpose, group_id: &str) -> Vec<u8> {
 /// Seals with any 32-byte key; the pairing uses this too, with its one-off key.
 pub(super) fn seal(key: &[u8; 32], associated_data: &[u8], plaintext: &[u8]) -> Vec<u8> {
     let cipher = XChaCha20Poly1305::new(key.into());
-    let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+    // A fresh random nonce for every message, from the system's secure random source.
+    let nonce = XNonce::generate();
     let ciphertext = cipher
         .encrypt(
             &nonce,
@@ -116,7 +118,7 @@ pub(super) fn open(key: &[u8; 32], associated_data: &[u8], sealed: &[u8]) -> Res
     let (nonce, ciphertext) = sealed[1..].split_at(NONCE_BYTES);
     XChaCha20Poly1305::new(key.into())
         .decrypt(
-            XNonce::from_slice(nonce),
+            &XNonce::try_from(nonce).map_err(|_| Unreadable)?,
             Payload {
                 msg: ciphertext,
                 aad: associated_data,
@@ -205,7 +207,7 @@ mod tests {
         let cipher = XChaCha20Poly1305::new((&key).into());
         let sealed = cipher
             .encrypt(
-                XNonce::from_slice(&nonce),
+                &XNonce::from(nonce),
                 Payload {
                     msg: plaintext,
                     aad: &aad,

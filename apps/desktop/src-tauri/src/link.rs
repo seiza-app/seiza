@@ -195,7 +195,8 @@ async fn handle(app: AppHandle, stream: Stream) {
     );
     crate::wake_watch(&app);
 
-    let (receive, mut send) = stream.split();
+    // Both sides share the one stream, which reads and writes through a shared reference.
+    let (receive, mut send) = (&stream, &stream);
     let writer = async {
         while let Some(line) = queue.recv().await {
             send.write_all(line.as_bytes()).await?;

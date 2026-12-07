@@ -73,7 +73,11 @@ pub fn run() -> i32 {
         };
         link_number += 1;
 
-        let (receive, mut send) = stream.split();
+        // The reader below and the writes here share the one stream, which reads and writes
+        // through a shared reference. It closes once both are done with it.
+        let stream = Arc::new(stream);
+        let receive = Arc::clone(&stream);
+        let mut send = &*stream;
         // Tells the app which browser this is, so it can tell if that browser runs without the
         // extension.
         if let Some(pid) = browser_pid() {
@@ -84,7 +88,7 @@ pub fn run() -> i32 {
         let app_gone = events.clone();
         let number = link_number;
         thread::spawn(move || {
-            for line in BufReader::new(receive).split(b'\n') {
+            for line in BufReader::new(&*receive).split(b'\n') {
                 let Ok(line) = line else { break };
                 if line.len() <= MAX_MESSAGE && write_frame(&to_browser, &line).is_err() {
                     break;
