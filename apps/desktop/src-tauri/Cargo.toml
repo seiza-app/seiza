@@ -44,7 +44,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Compressing batches before they're sealed. Already inside Tauri, so it adds no new crates.
 flate2 = "1"
 serde_json = "1"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 tokio = { version = "1", features = ["time", "io-util", "sync", "macros"] }
 ts-rs = "12"
 interprocess = { version = "2.4", features = ["tokio"] }
@@ -71,8 +71,8 @@ zbus = "5"
 # browsers at the bridge through the registry, and reading the Start Menu's shortcuts (`windows`,
 # for the COM interfaces). All are already used inside Tauri.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_System_Com", "Win32_UI_Shell"] }
-windows-sys = { version = "0.61", features = [
+windows = { version = "0.101", features = ["Win32_System_Com", "Win32_UI_Shell"] }
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Storage_FileSystem",
   "Win32_System_Power",
@@ -83,7 +83,7 @@ windows-sys = { version = "0.61", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
-windows-registry = "0.100"
+windows-registry = "0.101"
 
 # The blocker's helper checks who's asking (getpeereid), and the clock reads the time since the
 # computer started (clock.rs). Already used inside Tauri.
@@ -94,7 +94,7 @@ libc = "0.2"
 [dev-dependencies]
 # A fixed source of randomness for the pairing's test vectors. Already used by spake2, and it
 # has to be the same version spake2 takes: 0.6 until spake2 moves on.
-rand_core = "0.6"
+rand_core = "0.10"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
